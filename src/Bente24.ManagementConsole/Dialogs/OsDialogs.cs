@@ -33,7 +33,7 @@ namespace Bente24.ManagementConsole.Dialogs
             Fields.AddField("WIM-Pfad: *", _wimPath);
             Fields.AddHint("Relativ zur Deployment-Freigabe (Einstellungen), z.B. images\\win11-24h2\\install.wim. " +
                            "Bei Medien mit install.esd vorher mit „dism /Export-Image“ in eine WIM umwandeln.");
-            _index = new NumericUpDown { Minimum = 1, Maximum = 99, Value = Math.Max(1, Math.Min(99, i.ImageIndex)), Width = 70 };
+            _index = new NumericUpDown { Minimum = 1, Maximum = 99, Value = Math.Max(1, Math.Min(99, i.ImageIndex)), Width = Dpi.S(70) };
             Fields.AddField("Image-Index:", _index).Control.Anchor = AnchorStyles.Left;
             Fields.AddHint("Index der Edition in der WIM. Anzeigen mit: dism /Get-WimInfo /WimFile:install.wim " +
                            "(bei Consumer-Medien ist „Pro“ meist Index 5 oder 6).");
@@ -121,14 +121,14 @@ namespace Bente24.ManagementConsole.Dialogs
             {
                 Text = "⚠  Achtung: Die Festplatte des Zielrechners wird beim nächsten PXE-Boot vollständig gelöscht!",
                 AutoSize = false,
-                Height = 42,
+                Height = Dpi.S(42),
                 Dock = DockStyle.None,
                 Font = Theme.BoldFont,
                 ForeColor = Color.White,
                 BackColor = Theme.Error,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(10, 0, 10, 0),
-                Margin = new Padding(3, 3, 3, 10)
+                Padding = Dpi.Pad(10, 0, 10, 0),
+                Margin = Dpi.Pad(3, 3, 3, 10)
             };
             Fields.AddFull(warning);
 
@@ -156,7 +156,7 @@ namespace Bente24.ManagementConsole.Dialogs
             _locale.Text = !string.IsNullOrEmpty(d.Locale) ? d.Locale : (settings.DefaultLocale ?? "de-DE");
             Fields.AddField("Gebietsschema:", _locale);
 
-            _timeZone = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, DropDownWidth = 420 };
+            _timeZone = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, DropDownWidth = Dpi.S(420) };
             string tz = !string.IsNullOrEmpty(d.TimeZone) ? d.TimeZone : (settings.DefaultTimeZone ?? "W. Europe Standard Time");
             try
             {
@@ -186,7 +186,7 @@ namespace Bente24.ManagementConsole.Dialogs
             _installAgent = new CheckBox { Text = "Bente24-Agent installieren (erforderlich für Softwarepakete)", Checked = d.InstallAgent };
             Fields.AddCheck(_installAgent);
             _packageList = packages.OrderBy(p => p.Name).ToList();
-            _packages = new CheckedListBox { CheckOnClick = true, Height = 130, IntegralHeight = false };
+            _packages = new CheckedListBox { CheckOnClick = true, Height = Dpi.S(130), IntegralHeight = false };
             var selected = new HashSet<string>(d.PackageIds ?? new List<string>());
             foreach (var p in _packageList) _packages.Items.Add(p.ToString(), selected.Contains(p.Id));
             Fields.AddField("Pakete installieren:", _packages);

@@ -59,7 +59,7 @@ namespace Bente24.ManagementConsole.Infrastructure
                 HeaderText = header,
                 SortMode = DataGridViewColumnSortMode.Automatic,
                 FillWeight = fillWeight,
-                MinimumWidth = minWidth
+                MinimumWidth = Dpi.S(minWidth)
             };
             if (format != null) col.DefaultCellStyle.Format = format;
             Columns.Add(col);

@@ -27,7 +27,7 @@ namespace Bente24.ManagementConsole.Sections
 
         public PxeStatusSection()
         {
-            var info = new FieldTable { Dock = DockStyle.Top, AutoSize = true, AutoScroll = false, Padding = new Padding(0, 4, 0, 4) };
+            var info = new FieldTable { Dock = DockStyle.Top, AutoSize = true, AutoScroll = false, Padding = Dpi.Pad(0, 4, 0, 4) };
             _enabled = Value();
             _proxyDhcp = Value();
             _tftp = Value();
@@ -55,22 +55,22 @@ namespace Bente24.ManagementConsole.Sections
             };
 
             var lower = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
-            lower.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 400));
+            lower.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Dpi.S(400)));
             lower.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             lower.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             lower.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            lower.Controls.Add(new Label { Text = "Dateien", Font = Theme.BoldFont, AutoSize = true, Margin = new Padding(3, 8, 3, 4) }, 0, 0);
-            lower.Controls.Add(new Label { Text = "Letzte PXE-Ereignisse", Font = Theme.BoldFont, AutoSize = true, Margin = new Padding(3, 8, 3, 4) }, 1, 0);
+            lower.Controls.Add(new Label { Text = "Dateien", Font = Theme.BoldFont, AutoSize = true, Margin = Dpi.Pad(3, 8, 3, 4) }, 0, 0);
+            lower.Controls.Add(new Label { Text = "Letzte PXE-Ereignisse", Font = Theme.BoldFont, AutoSize = true, Margin = Dpi.Pad(3, 8, 3, 4) }, 1, 0);
             lower.Controls.Add(_files, 0, 1);
             lower.Controls.Add(_log, 1, 1);
 
             var hint = Theme.HintLabel("iPXE-Binärdateien (undionly.kpxe, ipxe.efi) gehören in das TFTP-Verzeichnis, wimboot und die WinPE-Dateien " +
                                        "(winpe\\BCD, winpe\\boot.sdi, winpe\\boot.wim) in das HTTP-Verzeichnis. PXE und ProxyDHCP werden unter „Einstellungen“ aktiviert.");
             hint.AutoSize = false;
-            hint.MaximumSize = new Size(0, 0);
-            hint.Height = 44;
+            hint.MaximumSize = Dpi.Size(0, 0);
+            hint.Height = Dpi.S(44);
             hint.Dock = DockStyle.Bottom;
-            hint.Padding = new Padding(0, 8, 0, 0);
+            hint.Padding = Dpi.Pad(0, 8, 0, 0);
 
             Body.Controls.Add(lower);
             Body.Controls.Add(info);
@@ -79,7 +79,7 @@ namespace Bente24.ManagementConsole.Sections
 
         private static Label Value()
         {
-            return new Label { AutoSize = true, Margin = new Padding(3, 7, 3, 0), Font = Theme.BoldFont };
+            return new Label { AutoSize = true, Margin = Dpi.Pad(3, 7, 3, 0), Font = Theme.BoldFont };
         }
 
         private static void SetState(Label l, bool ok, string yes = "Ja", string no = "Nein")
@@ -240,7 +240,7 @@ namespace Bente24.ManagementConsole.Sections
                 UpdateCommand();
             };
 
-            var group = new GroupBox { Text = "Agent-Installation", Dock = DockStyle.Bottom, Height = 108, Padding = new Padding(10, 6, 10, 8) };
+            var group = new GroupBox { Text = "Agent-Installation", Dock = DockStyle.Bottom, Height = Dpi.S(108), Padding = Dpi.Pad(10, 6, 10, 8) };
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -258,7 +258,7 @@ namespace Bente24.ManagementConsole.Sections
             };
             var hint = Theme.HintLabel("Auf dem Client in einer Eingabeaufforderung als Administrator ausführen. Der Agent kopiert sich nach " +
                                        "%ProgramFiles%\\Bente24\\Agent, installiert den Dienst und registriert sich am Server.");
-            hint.MaximumSize = new Size(900, 0);
+            hint.MaximumSize = Dpi.Size(900, 0);
             layout.Controls.Add(_command, 0, 0);
             layout.Controls.Add(copy, 1, 0);
             layout.Controls.Add(hint, 0, 1);
@@ -266,7 +266,7 @@ namespace Bente24.ManagementConsole.Sections
             group.Controls.Add(layout);
 
             Body.Controls.Add(_grid);
-            Body.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 8 });
+            Body.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = Dpi.S(8) });
             Body.Controls.Add(group);
         }
 

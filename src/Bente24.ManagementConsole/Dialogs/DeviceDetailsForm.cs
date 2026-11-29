@@ -32,10 +32,10 @@ namespace Bente24.ManagementConsole.Dialogs
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
-            Size = new Size(960, 680);
-            MinimumSize = new Size(700, 480);
+            Size = Dpi.Size(960, 680);
+            MinimumSize = Dpi.Size(700, 480);
 
-            _tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 5) };
+            _tabs = new TabControl { Dock = DockStyle.Fill, Padding = Dpi.Pt(12, 5) };
 
             // Übersicht
             _overview = new FieldTable();
@@ -48,11 +48,11 @@ namespace Bente24.ManagementConsole.Dialogs
             _software.AddColumn("Hersteller", s => s.Publisher, 100);
             _software.AddColumn("Installiert am", s => FormatInstallDate(s.InstallDate), 50);
             _software.AddColumn("ProductCode", s => s.ProductCode, 110);
-            var swPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+            var swPanel = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(8) };
             var swTop = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-            _softwareFilter = new TextBox { Width = 260 };
+            _softwareFilter = new TextBox { Width = Dpi.S(260) };
             _softwareFilter.TextChanged += (s, e) => _software.SetFilter(_softwareFilter.Text);
-            swTop.Controls.Add(new Label { Text = "Suchen:", AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
+            swTop.Controls.Add(new Label { Text = "Suchen:", AutoSize = true, Margin = Dpi.Pad(0, 6, 6, 0) });
             swTop.Controls.Add(_softwareFilter);
             swPanel.Controls.Add(_software);
             swPanel.Controls.Add(swTop);
@@ -60,12 +60,12 @@ namespace Bente24.ManagementConsole.Dialogs
 
             // Lokale Administratoren
             _admins = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, IntegralHeight = false };
-            var adminPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12) };
+            var adminPanel = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(12) };
             adminPanel.Controls.Add(_admins);
             adminPanel.Controls.Add(new Label
             {
                 Dock = DockStyle.Top,
-                Height = 28,
+                Height = Dpi.S(28),
                 ForeColor = Theme.Muted,
                 Text = "Mitglieder der lokalen Gruppe „Administratoren“ (Stand des letzten Inventars)."
             });
@@ -100,10 +100,10 @@ namespace Bente24.ManagementConsole.Dialogs
             _grants.AddColumn("Agent", g => Texts.Of(g.AgentState), 50, null, g => Texts.ColorOf(g.AgentState));
             AddTab("Admin auf Zeit", Padded(_grants));
 
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(8), BackColor = Theme.NavBack };
-            var close = new Button { Text = "Schließen", DialogResult = DialogResult.Cancel, MinimumSize = new Size(90, 28), AutoSize = true };
-            _refresh = new Button { Text = "Aktualisieren", MinimumSize = new Size(100, 28), AutoSize = true };
-            _statusLabel = new Label { AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(3, 8, 12, 0) };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = Dpi.Pad(8), BackColor = Theme.NavBack };
+            var close = new Button { Text = "Schließen", DialogResult = DialogResult.Cancel, MinimumSize = Dpi.Size(90, 28), AutoSize = true };
+            _refresh = new Button { Text = "Aktualisieren", MinimumSize = Dpi.Size(100, 28), AutoSize = true };
+            _statusLabel = new Label { AutoSize = true, ForeColor = Theme.Muted, Margin = Dpi.Pad(3, 8, 12, 0) };
             buttons.Controls.Add(close);
             buttons.Controls.Add(_refresh);
             buttons.Controls.Add(_statusLabel);
@@ -126,7 +126,7 @@ namespace Bente24.ManagementConsole.Dialogs
 
         private static Control Padded(Control c)
         {
-            var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+            var p = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(8) };
             c.Dock = DockStyle.Fill;
             p.Controls.Add(c);
             return p;
@@ -261,7 +261,7 @@ namespace Bente24.ManagementConsole.Dialogs
 
         private Label Row(string caption, string value)
         {
-            var l = new Label { Text = string.IsNullOrEmpty(value) ? "–" : value, AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(3, 7, 3, 0) };
+            var l = new Label { Text = string.IsNullOrEmpty(value) ? "–" : value, AutoSize = true, MaximumSize = Dpi.Size(620, 0), Margin = Dpi.Pad(3, 7, 3, 0) };
             _overview.AddField(caption, l);
             l.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             return l;
@@ -269,14 +269,14 @@ namespace Bente24.ManagementConsole.Dialogs
 
         private void DiskRow(DiskInfo disk)
         {
-            var panel = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            var panel = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Dpi.Pad(0) };
             int usedPct = disk.SizeBytes > 0 ? (int)Math.Round(100.0 * (disk.SizeBytes - disk.FreeBytes) / disk.SizeBytes) : 0;
             usedPct = Math.Max(0, Math.Min(100, usedPct));
-            var bar = new ProgressBar { Width = 220, Height = 16, Value = usedPct, Margin = new Padding(3, 6, 8, 0) };
+            var bar = new ProgressBar { Width = Dpi.S(220), Height = Dpi.S(16), Value = usedPct, Margin = Dpi.Pad(3, 6, 8, 0) };
             var text = new Label
             {
                 AutoSize = true,
-                Margin = new Padding(0, 6, 0, 0),
+                Margin = Dpi.Pad(0, 6, 0, 0),
                 Text = Format.Bytes(disk.FreeBytes) + " frei von " + Format.Bytes(disk.SizeBytes) +
                        " (" + (100 - usedPct) + " % frei" + (string.IsNullOrEmpty(disk.FileSystem) ? "" : ", " + disk.FileSystem) + ")",
                 ForeColor = usedPct >= 90 ? Theme.Error : Color.Black

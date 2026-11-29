@@ -43,21 +43,21 @@ namespace Bente24.ManagementConsole.Dialogs
                 _text = text;
                 foreach (var c in preChecked) _checked.Add(c);
                 Dock = DockStyle.Fill;
-                Padding = new Padding(4);
+                Padding = Dpi.Pad(4);
 
-                var header = new Label { Text = title, Dock = DockStyle.Top, Height = 22, Font = Theme.BoldFont };
+                var header = new Label { Text = title, Dock = DockStyle.Top, Height = Dpi.S(22), Font = Theme.BoldFont };
                 _filter = new TextBox { Dock = DockStyle.Top };
                 _list = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle };
-                var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 4, 0, 0) };
-                var all = new LinkLabel { Text = "Alle", AutoSize = true, Margin = new Padding(0, 3, 10, 0) };
-                var none = new LinkLabel { Text = "Keine", AutoSize = true, Margin = new Padding(0, 3, 10, 0) };
-                _count = new Label { AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 3, 0, 0) };
+                var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = Dpi.Pad(0, 4, 0, 0) };
+                var all = new LinkLabel { Text = "Alle", AutoSize = true, Margin = Dpi.Pad(0, 3, 10, 0) };
+                var none = new LinkLabel { Text = "Keine", AutoSize = true, Margin = Dpi.Pad(0, 3, 10, 0) };
+                _count = new Label { AutoSize = true, ForeColor = Theme.Muted, Margin = Dpi.Pad(0, 3, 0, 0) };
                 all.LinkClicked += (s, e) => SetAllVisible(true);
                 none.LinkClicked += (s, e) => SetAllVisible(false);
                 bottom.Controls.AddRange(new Control[] { all, none, _count });
 
                 Controls.Add(_list);
-                Controls.Add(new Panel { Dock = DockStyle.Top, Height = 4 });
+                Controls.Add(new Panel { Dock = DockStyle.Top, Height = Dpi.S(4) });
                 Controls.Add(_filter);
                 Controls.Add(header);
                 Controls.Add(bottom);
@@ -136,8 +136,8 @@ namespace Bente24.ManagementConsole.Dialogs
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
-            Size = new Size(880, 600);
-            MinimumSize = new Size(640, 420);
+            Size = Dpi.Size(880, 600);
+            MinimumSize = Dpi.Size(640, 420);
 
             var devIds = new HashSet<string>(preDeviceIds ?? Enumerable.Empty<string>());
             var pkgIds = new HashSet<string>(prePackageIds ?? Enumerable.Empty<string>());
@@ -151,24 +151,24 @@ namespace Bente24.ManagementConsole.Dialogs
                 p => p + "  [" + Texts.Of(p.InstallerType) + "]",
                 sortedPackages.Where(p => pkgIds.Contains(p.Id)));
 
-            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(8) };
+            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = Dpi.Pad(8) };
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             split.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             split.Controls.Add(_devices, 0, 0);
             split.Controls.Add(_packages, 1, 0);
 
-            var modePanel = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(12, 10, 0, 0) };
-            _install = new RadioButton { Text = "Installieren", AutoSize = true, Checked = !uninstall, Margin = new Padding(0, 0, 20, 0) };
+            var modePanel = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = Dpi.Pad(12, 10, 0, 0) };
+            _install = new RadioButton { Text = "Installieren", AutoSize = true, Checked = !uninstall, Margin = Dpi.Pad(0, 0, 20, 0) };
             _uninstall = new RadioButton { Text = "Deinstallieren", AutoSize = true, Checked = uninstall };
             modePanel.Controls.Add(_install);
             modePanel.Controls.Add(_uninstall);
 
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(8), BackColor = Theme.NavBack };
-            var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, MinimumSize = new Size(90, 28), AutoSize = true };
-            _ok = new Button { Text = "Aufträge erstellen", MinimumSize = new Size(120, 28), AutoSize = true };
-            _summary = new Label { AutoSize = true, Margin = new Padding(3, 8, 16, 0), ForeColor = Theme.Muted };
-            _progress = new ProgressBar { Width = 160, Visible = false, Margin = new Padding(3, 8, 8, 0) };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = Dpi.Pad(8), BackColor = Theme.NavBack };
+            var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, MinimumSize = Dpi.Size(90, 28), AutoSize = true };
+            _ok = new Button { Text = "Aufträge erstellen", MinimumSize = Dpi.Size(120, 28), AutoSize = true };
+            _summary = new Label { AutoSize = true, Margin = Dpi.Pad(3, 8, 16, 0), ForeColor = Theme.Muted };
+            _progress = new ProgressBar { Width = Dpi.S(160), Visible = false, Margin = Dpi.Pad(3, 8, 8, 0) };
             buttons.Controls.Add(cancel);
             buttons.Controls.Add(_ok);
             buttons.Controls.Add(_summary);

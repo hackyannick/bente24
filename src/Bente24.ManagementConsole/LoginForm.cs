@@ -29,15 +29,15 @@ namespace Bente24.ManagementConsole
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(440, 330);
+            ClientSize = Dpi.Size(440, 330);
 
-            var banner = new Panel { Dock = DockStyle.Top, Height = 78, BackColor = Theme.Accent };
+            var banner = new Panel { Dock = DockStyle.Top, Height = Dpi.S(78), BackColor = Theme.Accent };
             var logo = new PictureBox
             {
                 Image = Theme.AppIcon.ToBitmap(),
                 SizeMode = PictureBoxSizeMode.Zoom,
-                Size = new Size(40, 40),
-                Location = new Point(18, 19),
+                Size = Dpi.Size(40, 40),
+                Location = Dpi.Pt(18, 19),
                 BackColor = Color.Transparent
             };
             var title = new Label
@@ -46,7 +46,7 @@ namespace Bente24.ManagementConsole
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI Semilight", 15F),
                 AutoSize = true,
-                Location = new Point(68, 14),
+                Location = Dpi.Pt(68, 14),
                 BackColor = Color.Transparent
             };
             var subtitle = new Label
@@ -54,14 +54,14 @@ namespace Bente24.ManagementConsole
                 Text = "Managementkonsole " + ProductInfo.Version,
                 ForeColor = Color.FromArgb(220, 235, 250),
                 AutoSize = true,
-                Location = new Point(70, 46),
+                Location = Dpi.Pt(70, 46),
                 BackColor = Color.Transparent
             };
             banner.Controls.Add(logo);
             banner.Controls.Add(title);
             banner.Controls.Add(subtitle);
 
-            var table = new FieldTable { Padding = new Padding(18, 16, 22, 6), AutoScroll = false };
+            var table = new FieldTable { Padding = Dpi.Pad(18, 16, 22, 6), AutoScroll = false };
             _url = new TextBox { Text = string.IsNullOrEmpty(_config.ServerUrl) ? "http://localhost:8080" : _config.ServerUrl };
             _user = new TextBox { Text = string.IsNullOrEmpty(_config.UserName) ? "admin" : _config.UserName };
             _password = new TextBox { UseSystemPasswordChar = true };
@@ -70,7 +70,7 @@ namespace Bente24.ManagementConsole
             table.AddField("Benutzer:", _user);
             table.AddField("Passwort:", _password);
             table.AddCheck(_remember);
-            _status = new Label { AutoSize = true, ForeColor = Theme.Error, MaximumSize = new Size(380, 0) };
+            _status = new Label { AutoSize = true, ForeColor = Theme.Error, MaximumSize = Dpi.Size(380, 0) };
             table.AddFull(_status);
 
             var buttons = new FlowLayoutPanel
@@ -78,11 +78,11 @@ namespace Bente24.ManagementConsole
                 Dock = DockStyle.Bottom,
                 FlowDirection = FlowDirection.RightToLeft,
                 AutoSize = true,
-                Padding = new Padding(10),
+                Padding = Dpi.Pad(10),
                 BackColor = Theme.NavBack
             };
-            var cancel = new Button { Text = "Beenden", DialogResult = DialogResult.Cancel, MinimumSize = new Size(90, 28), AutoSize = true };
-            _login = new Button { Text = "Anmelden", MinimumSize = new Size(100, 28), AutoSize = true };
+            var cancel = new Button { Text = "Beenden", DialogResult = DialogResult.Cancel, MinimumSize = Dpi.Size(90, 28), AutoSize = true };
+            _login = new Button { Text = "Anmelden", MinimumSize = Dpi.Size(100, 28), AutoSize = true };
             buttons.Controls.Add(cancel);
             buttons.Controls.Add(_login);
 

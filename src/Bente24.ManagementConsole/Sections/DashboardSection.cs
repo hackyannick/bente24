@@ -20,11 +20,11 @@ namespace Bente24.ManagementConsole.Sections
 
             public Tile(string caption, Color accent)
             {
-                Size = new Size(190, 92);
-                Margin = new Padding(0, 0, 12, 12);
+                Size = Dpi.Size(190, 92);
+                Margin = Dpi.Pad(0, 0, 12, 12);
                 BackColor = Color.White;
-                Padding = new Padding(14, 8, 8, 8);
-                _value = new Label { Dock = DockStyle.Top, Height = 46, Font = Theme.TileValueFont, ForeColor = accent, Text = "–" };
+                Padding = Dpi.Pad(14, 8, 8, 8);
+                _value = new Label { Dock = DockStyle.Top, Height = Dpi.S(46), Font = Theme.TileValueFont, ForeColor = accent, Text = "–" };
                 _caption = new Label { Dock = DockStyle.Fill, ForeColor = Theme.Muted, Text = caption };
                 Controls.Add(_caption);
                 Controls.Add(_value);
@@ -55,7 +55,7 @@ namespace Bente24.ManagementConsole.Sections
 
         public DashboardSection()
         {
-            var tiles = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 6, 0, 0), BackColor = Color.White };
+            var tiles = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = Dpi.Pad(0, 6, 0, 0), BackColor = Color.White };
             _devices = new Tile("Geräte online / gesamt", Theme.Accent);
             _packages = new Tile("Softwarepakete", Theme.Accent);
             _jobsOpen = new Tile("Aufträge ausstehend / laufend", Theme.Info);
@@ -66,7 +66,7 @@ namespace Bente24.ManagementConsole.Sections
             _deployments = new Tile("OS-Deployments ausstehend", Theme.Info);
             tiles.Controls.AddRange(new Control[] { _devices, _packages, _jobsOpen, _succeeded, _failed, _approvals, _admins, _deployments });
 
-            _serverInfo = new Label { Dock = DockStyle.Top, Height = 24, ForeColor = Theme.Muted };
+            _serverInfo = new Label { Dock = DockStyle.Top, Height = Dpi.S(24), ForeColor = Theme.Muted };
 
             // ---- Wartende Software-Anfragen
             _jobGrid = new ItemGrid<Job> { KeySelector = j => j.Id };
@@ -89,7 +89,7 @@ namespace Bente24.ManagementConsole.Sections
             var grantPanel = ApprovalPanel("Anfragen „Admin auf Zeit“", _grantGrid,
                 () => DecideGrants(true), () => DecideGrants(false));
 
-            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 8, 0, 0) };
+            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = Dpi.Pad(0, 8, 0, 0) };
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             split.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -103,11 +103,11 @@ namespace Bente24.ManagementConsole.Sections
 
         private Control ApprovalPanel<T>(string title, ItemGrid<T> grid, Func<Task> approve, Func<Task> reject) where T : class
         {
-            var panel = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 8, 0) };
-            var label = new Label { Text = title, Dock = DockStyle.Top, Height = 26, Font = Theme.BoldFont, Padding = new Padding(0, 4, 0, 0) };
+            var panel = new Panel { Dock = DockStyle.Fill, Margin = Dpi.Pad(0, 0, 8, 0) };
+            var label = new Label { Text = title, Dock = DockStyle.Top, Height = Dpi.S(26), Font = Theme.BoldFont, Padding = Dpi.Pad(0, 4, 0, 0) };
             var ts = new ToolStrip();
             Theme.StyleToolStrip(ts);
-            ts.Padding = new Padding(0, 2, 0, 2);
+            ts.Padding = Dpi.Pad(0, 2, 0, 2);
             var bApprove = new ToolStripButton("Genehmigen") { Enabled = false, ForeColor = Theme.Ok };
             var bReject = new ToolStripButton("Ablehnen") { Enabled = false, ForeColor = Theme.Error };
             bApprove.Click += async (s, e) => await RunAsync(approve);

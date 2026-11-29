@@ -59,10 +59,10 @@ namespace Bente24.ManagementConsole.Dialogs
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
-            Size = new Size(760, 620);
-            MinimumSize = new Size(620, 500);
+            Size = Dpi.Size(760, 620);
+            MinimumSize = Dpi.Size(620, 500);
 
-            var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 5) };
+            var tabs = new TabControl { Dock = DockStyle.Fill, Padding = Dpi.Pt(12, 5) };
 
             // ------------------------------------------------ Allgemein
             var general = new FieldTable();
@@ -83,9 +83,9 @@ namespace Bente24.ManagementConsole.Dialogs
             _iconUrl = new TextBox { Text = p.IconUrl };
             general.AddField("Icon-URL:", _iconUrl);
             var iconRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-            _iconPreview = new PictureBox { Size = new Size(64, 64), SizeMode = PictureBoxSizeMode.Zoom, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White };
-            var pickIcon = new Button { Text = "Icon wählen…", AutoSize = true, Margin = new Padding(10, 18, 3, 3) };
-            var clearIcon = new Button { Text = "Entfernen", AutoSize = true, Margin = new Padding(3, 18, 3, 3) };
+            _iconPreview = new PictureBox { Size = Dpi.Size(64, 64), SizeMode = PictureBoxSizeMode.Zoom, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.White };
+            var pickIcon = new Button { Text = "Icon wählen…", AutoSize = true, Margin = Dpi.Pad(10, 18, 3, 3) };
+            var clearIcon = new Button { Text = "Entfernen", AutoSize = true, Margin = Dpi.Pad(3, 18, 3, 3) };
             pickIcon.Click += (s, e) => PickIcon();
             clearIcon.Click += (s, e) => { _iconUrl.Text = ""; };
             iconRow.Controls.Add(_iconPreview);
@@ -102,10 +102,10 @@ namespace Bente24.ManagementConsole.Dialogs
             inst.AddField("Installationstyp:", _type);
             _typeHint = inst.AddHint("");
 
-            var filePanel = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = false, Height = 62, Margin = new Padding(0) };
+            var filePanel = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = false, Height = Dpi.S(62), Margin = Dpi.Pad(0) };
             filePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             filePanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _fileInfo = new TextBox { ReadOnly = true, Multiline = true, Height = 54, BackColor = Color.FromArgb(248, 249, 250), Dock = DockStyle.Fill };
+            _fileInfo = new TextBox { ReadOnly = true, Multiline = true, Height = Dpi.S(54), BackColor = Color.FromArgb(248, 249, 250), Dock = DockStyle.Fill };
             var browse = new Button { Text = "Datei wählen…", AutoSize = true, Anchor = AnchorStyles.Top };
             browse.Click += (s, e) => BrowseFile();
             filePanel.Controls.Add(_fileInfo, 0, 0);
@@ -127,7 +127,7 @@ namespace Bente24.ManagementConsole.Dialogs
             inst.AddHint("Leer = automatisch (MSI-ProductCode der Erkennungsregel, winget/choco uninstall oder UninstallString aus der Registry).");
             _exitCodes = new TextBox { Text = string.Join(", ", p.SuccessExitCodes ?? new List<int> { 0, 3010, 1641 }) };
             inst.AddField("Erfolgs-Exitcodes:", _exitCodes);
-            _timeout = new NumericUpDown { Minimum = 1, Maximum = 1440, Value = Math.Max(1, Math.Min(1440, p.TimeoutMinutes)), Width = 80 };
+            _timeout = new NumericUpDown { Minimum = 1, Maximum = 1440, Value = Math.Max(1, Math.Min(1440, p.TimeoutMinutes)), Width = Dpi.S(80) };
             inst.AddField("Timeout (Minuten):", _timeout).Control.Anchor = AnchorStyles.Left;
             AddTab(tabs, "Installation", inst);
 
@@ -153,11 +153,11 @@ namespace Bente24.ManagementConsole.Dialogs
             AddTab(tabs, "Self-Service", ss);
 
             // ------------------------------------------------ Buttons
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(8), BackColor = Theme.NavBack };
-            _cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, MinimumSize = new Size(90, 28), AutoSize = true };
-            _ok = new Button { Text = "Speichern", MinimumSize = new Size(90, 28), AutoSize = true };
-            _progress = new ProgressBar { Width = 200, Visible = false, Margin = new Padding(3, 8, 8, 0) };
-            _progressLabel = new Label { AutoSize = true, Margin = new Padding(3, 8, 3, 0), ForeColor = Theme.Muted };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = Dpi.Pad(8), BackColor = Theme.NavBack };
+            _cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, MinimumSize = Dpi.Size(90, 28), AutoSize = true };
+            _ok = new Button { Text = "Speichern", MinimumSize = Dpi.Size(90, 28), AutoSize = true };
+            _progress = new ProgressBar { Width = Dpi.S(200), Visible = false, Margin = Dpi.Pad(3, 8, 8, 0) };
+            _progressLabel = new Label { AutoSize = true, Margin = Dpi.Pad(3, 8, 3, 0), ForeColor = Theme.Muted };
             buttons.Controls.Add(_cancel);
             buttons.Controls.Add(_ok);
             buttons.Controls.Add(_progress);
@@ -623,7 +623,7 @@ namespace Bente24.ManagementConsole.Dialogs
                 AcceptsReturn = true,
                 AcceptsTab = mono,
                 ScrollBars = ScrollBars.Vertical,
-                Height = height,
+                Height = Dpi.S(height),
                 WordWrap = !mono,
                 Font = mono ? Theme.MonoFont : Theme.Font
             };

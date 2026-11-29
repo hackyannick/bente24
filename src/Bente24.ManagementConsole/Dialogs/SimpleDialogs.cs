@@ -63,10 +63,10 @@ namespace Bente24.ManagementConsole.Dialogs
             {
                 Text = "Neustart von: " + string.Join(", ", devices.Select(d => d.Hostname)),
                 AutoSize = true,
-                MaximumSize = new Size(440, 0),
-                Margin = new Padding(3, 3, 3, 10)
+                MaximumSize = Dpi.Size(440, 0),
+                Margin = Dpi.Pad(3, 3, 3, 10)
             });
-            _delay = new NumericUpDown { Minimum = 0, Maximum = 1440, Value = 5, Width = 80, Anchor = AnchorStyles.Left };
+            _delay = new NumericUpDown { Minimum = 0, Maximum = 1440, Value = 5, Width = Dpi.S(80), Anchor = AnchorStyles.Left };
             Fields.AddField("Verzögerung (Minuten):", _delay).Control.Anchor = AnchorStyles.Left;
             _message = new TextBox { Text = "Der Administrator hat einen Neustart veranlasst. Bitte speichern Sie Ihre Arbeit." };
             Fields.AddField("Meldung an Benutzer:", _message);
@@ -220,7 +220,7 @@ namespace Bente24.ManagementConsole.Dialogs
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
-            Size = new Size(860, 600);
+            Size = Dpi.Size(860, 600);
             var box = new TextBox
             {
                 Multiline = true,
@@ -232,9 +232,9 @@ namespace Bente24.ManagementConsole.Dialogs
                 BackColor = Color.White,
                 Text = (text ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n")
             };
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(8), BackColor = Theme.NavBack };
-            var close = new Button { Text = "Schließen", DialogResult = DialogResult.Cancel, MinimumSize = new Size(90, 28), AutoSize = true };
-            var copy = new Button { Text = "Kopieren", MinimumSize = new Size(90, 28), AutoSize = true };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = Dpi.Pad(8), BackColor = Theme.NavBack };
+            var close = new Button { Text = "Schließen", DialogResult = DialogResult.Cancel, MinimumSize = Dpi.Size(90, 28), AutoSize = true };
+            var copy = new Button { Text = "Kopieren", MinimumSize = Dpi.Size(90, 28), AutoSize = true };
             copy.Click += (s, e) =>
             {
                 if (box.TextLength > 0) Clipboard.SetText(box.Text);
@@ -279,7 +279,7 @@ namespace Bente24.ManagementConsole.Dialogs
             Fields.AddHint("z.B. LAPTOP01\\yannick, DOMAIN\\user oder AzureAD\\user@contoso.com. " +
                            "Vorbelegt mit dem Windows-Konto des Gerätebesitzers bzw. dem angemeldeten Benutzer.");
 
-            _minutes = new NumericUpDown { Minimum = 5, Maximum = 10080, Value = 60, Increment = 15, Width = 90 };
+            _minutes = new NumericUpDown { Minimum = 5, Maximum = 10080, Value = 60, Increment = 15, Width = Dpi.S(90) };
             Fields.AddField("Dauer (Minuten):", _minutes).Control.Anchor = AnchorStyles.Left;
 
             _reason = new TextBox();

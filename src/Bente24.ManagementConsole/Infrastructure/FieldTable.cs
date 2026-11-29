@@ -38,7 +38,7 @@ namespace Bente24.ManagementConsole.Infrastructure
             ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             Dock = DockStyle.Fill;
             AutoScroll = true;
-            Padding = new Padding(10, 10, 14, 6);
+            Padding = Dpi.Pad(10, 10, 14, 6);
         }
 
         private int NewRow()
@@ -57,11 +57,11 @@ namespace Bente24.ManagementConsole.Infrastructure
                 Text = label,
                 AutoSize = true,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top,
-                Margin = new Padding(3, 7, 12, 3)
+                Margin = Dpi.Pad(3, 7, 12, 3)
             };
             control.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
-            if (height > 0) control.Height = height;
-            control.Margin = new Padding(3, 3, 3, 3);
+            if (height > 0) control.Height = Dpi.S(height);
+            control.Margin = Dpi.Pad(3, 3, 3, 3);
             Controls.Add(l, 0, r);
             Controls.Add(control, 1, r);
             return new FieldRow(l, control);
@@ -83,7 +83,7 @@ namespace Bente24.ManagementConsole.Infrastructure
         {
             int r = NewRow();
             box.AutoSize = true;
-            box.Margin = new Padding(3, 4, 3, 4);
+            box.Margin = Dpi.Pad(3, 4, 3, 4);
             Controls.Add(box, 1, r);
             return new FieldRow(null, box);
         }
@@ -106,7 +106,7 @@ namespace Bente24.ManagementConsole.Infrastructure
                 AutoSize = true,
                 Font = Theme.BoldFont,
                 ForeColor = Theme.Accent,
-                Margin = new Padding(3, 12, 3, 4)
+                Margin = Dpi.Pad(3, 12, 3, 4)
             };
             Controls.Add(l, 0, r);
             SetColumnSpan(l, 2);
@@ -131,19 +131,19 @@ namespace Bente24.ManagementConsole.Infrastructure
             MaximizeBox = false;
             ShowInTaskbar = false;
             FormBorderStyle = FormBorderStyle.Sizable;
-            ClientSize = new Size(width, height);
-            MinimumSize = new Size(Math.Min(width, 400), Math.Min(height, 250));
+            ClientSize = Dpi.Size(width, height);
+            MinimumSize = Dpi.Size(Math.Min(width, 400), Math.Min(height, 250));
 
             ButtonPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom,
                 FlowDirection = FlowDirection.RightToLeft,
                 AutoSize = true,
-                Padding = new Padding(8),
+                Padding = Dpi.Pad(8),
                 BackColor = Theme.NavBack
             };
-            CancelBtn = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, MinimumSize = new Size(90, 28), AutoSize = true };
-            OkButton = new Button { Text = "OK", MinimumSize = new Size(90, 28), AutoSize = true };
+            CancelBtn = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, MinimumSize = Dpi.Size(90, 28), AutoSize = true };
+            OkButton = new Button { Text = "OK", MinimumSize = Dpi.Size(90, 28), AutoSize = true };
             ButtonPanel.Controls.Add(CancelBtn);
             ButtonPanel.Controls.Add(OkButton);
 
@@ -199,7 +199,7 @@ namespace Bente24.ManagementConsole.Infrastructure
                 AcceptsReturn = true,
                 AcceptsTab = mono,
                 ScrollBars = ScrollBars.Vertical,
-                Height = height,
+                Height = Dpi.S(height),
                 WordWrap = !mono,
                 Font = mono ? Theme.MonoFont : Theme.Font
             };

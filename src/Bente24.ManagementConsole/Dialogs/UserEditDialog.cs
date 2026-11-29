@@ -53,7 +53,7 @@ namespace Bente24.ManagementConsole.Dialogs
                            "DOMAIN\\user oder AzureAD\\yannick@outlook.de. Für Microsoft-Konten: MicrosoftAccount\\name@outlook.de.");
             _canTempAdmin = new CheckBox { Text = "Darf „Admin auf Zeit“ im Webportal anfordern", Checked = u.CanRequestTempAdmin };
             Fields.AddCheck(_canTempAdmin);
-            _maxMinutes = new NumericUpDown { Minimum = 5, Maximum = 10080, Increment = 15, Value = Math.Max(5, Math.Min(10080, u.MaxTempAdminMinutes)), Width = 90 };
+            _maxMinutes = new NumericUpDown { Minimum = 5, Maximum = 10080, Increment = 15, Value = Math.Max(5, Math.Min(10080, u.MaxTempAdminMinutes)), Width = Dpi.S(90) };
             Fields.AddField("Maximale Dauer (Min.):", _maxMinutes).Control.Anchor = AnchorStyles.Left;
         }
 

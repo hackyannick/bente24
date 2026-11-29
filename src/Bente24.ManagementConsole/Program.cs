@@ -10,6 +10,7 @@ namespace Bente24.ManagementConsole
         [STAThread]
         private static void Main()
         {
+            Dpi.Initialize();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

@@ -43,8 +43,10 @@ namespace Bente24.ManagementConsole.Infrastructure
         public static void ApplyForm(Form form)
         {
             form.Font = Font;
-            form.AutoScaleDimensions = new SizeF(96F, 96F);
-            form.AutoScaleMode = AutoScaleMode.Dpi;
+            // Keine WinForms-Autoskalierung: Schriften (Punkt) skalieren über System-DPI,
+            // Pixelwerte über Dpi.S(...). Sonst wird unter .NET 4.8 teils doppelt, teils gar nicht skaliert.
+            form.AutoScaleMode = AutoScaleMode.None;
+            form.Load += (s, e) => Dpi.FitToScreen(form);
             form.Icon = AppIcon;
             form.BackColor = Color.White;
         }
@@ -54,7 +56,7 @@ namespace Bente24.ManagementConsole.Infrastructure
             ts.GripStyle = ToolStripGripStyle.Hidden;
             ts.RenderMode = ToolStripRenderMode.System;
             ts.BackColor = Color.White;
-            ts.Padding = new Padding(6, 3, 6, 3);
+            ts.Padding = Dpi.Pad(6, 3, 6, 3);
             ts.Font = Font;
             ts.Renderer = new FlatRenderer();
         }
@@ -77,18 +79,18 @@ namespace Bente24.ManagementConsole.Infrastructure
             g.EnableHeadersVisualStyles = false;
             g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            g.ColumnHeadersHeight = 30;
+            g.ColumnHeadersHeight = Dpi.S(30);
             g.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(245, 246, 248);
             g.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(60, 64, 67);
             g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(245, 246, 248);
             g.ColumnHeadersDefaultCellStyle.Font = BoldFont;
-            g.ColumnHeadersDefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
+            g.ColumnHeadersDefaultCellStyle.Padding = Dpi.Pad(4, 0, 4, 0);
             g.DefaultCellStyle.Font = Font;
-            g.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
+            g.DefaultCellStyle.Padding = Dpi.Pad(4, 0, 4, 0);
             g.DefaultCellStyle.SelectionBackColor = AccentLight;
             g.DefaultCellStyle.SelectionForeColor = Color.Black;
             g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 251);
-            g.RowTemplate.Height = 26;
+            g.RowTemplate.Height = Dpi.S(26);
             g.Dock = DockStyle.Fill;
         }
 
@@ -100,8 +102,8 @@ namespace Bente24.ManagementConsole.Infrastructure
                 AutoSize = true,
                 ForeColor = Muted,
                 Font = SmallFont,
-                MaximumSize = new Size(520, 0),
-                Margin = new Padding(3, 0, 3, 8)
+                MaximumSize = Dpi.Size(520, 0),
+                Margin = Dpi.Pad(3, 0, 3, 8)
             };
         }
 

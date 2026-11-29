@@ -44,11 +44,12 @@ namespace Bente24.ManagementConsole.Sections
 
         protected SectionBase()
         {
+            AutoScaleMode = AutoScaleMode.None;
             Dock = DockStyle.Fill;
             Font = Theme.Font;
             BackColor = Color.White;
 
-            Body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 4, 12, 12), BackColor = Color.White };
+            Body = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(12, 4, 12, 12), BackColor = Color.White };
 
             Tools = new ToolStrip();
             Theme.StyleToolStrip(Tools);
@@ -58,8 +59,8 @@ namespace Bente24.ManagementConsole.Sections
                 Dock = DockStyle.Top,
                 Font = Theme.HeaderFont,
                 ForeColor = Color.FromArgb(32, 33, 36),
-                Height = 46,
-                Padding = new Padding(12, 10, 0, 0),
+                Height = Theme.HeaderFont.Height + Dpi.S(18),
+                Padding = Dpi.Pad(12, 10, 0, 0),
                 AutoSize = false
             };
 
@@ -81,7 +82,7 @@ namespace Bente24.ManagementConsole.Sections
 
         protected ToolStripButton AddButton(string text, Func<Task> action, Func<bool> enabledWhen = null)
         {
-            var b = new ToolStripButton(text) { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(0, 1, 4, 2) };
+            var b = new ToolStripButton(text) { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = Dpi.Pad(0, 1, 4, 2) };
             b.Click += async (s, e) => await RunAsync(action);
             Tools.Items.Add(b);
             if (enabledWhen != null) _conditional.Add(new KeyValuePair<ToolStripItem, Func<bool>>(b, enabledWhen));
@@ -90,7 +91,7 @@ namespace Bente24.ManagementConsole.Sections
 
         protected ToolStripDropDownButton AddDropDown(string text, Func<bool> enabledWhen = null)
         {
-            var b = new ToolStripDropDownButton(text) { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(0, 1, 4, 2) };
+            var b = new ToolStripDropDownButton(text) { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = Dpi.Pad(0, 1, 4, 2) };
             Tools.Items.Add(b);
             if (enabledWhen != null) _conditional.Add(new KeyValuePair<ToolStripItem, Func<bool>>(b, enabledWhen));
             return b;
@@ -113,7 +114,7 @@ namespace Bente24.ManagementConsole.Sections
         /// <summary>Suchfeld rechts im ToolStrip.</summary>
         protected void AddFilterBox(Action<string> onChanged)
         {
-            FilterBox = new ToolStripTextBox { Alignment = ToolStripItemAlignment.Right, AutoSize = false, Size = new Size(200, 23), BorderStyle = BorderStyle.FixedSingle };
+            FilterBox = new ToolStripTextBox { Alignment = ToolStripItemAlignment.Right, AutoSize = false, Size = Dpi.Size(200, 23), BorderStyle = BorderStyle.FixedSingle };
             FilterBox.ToolTipText = "Filtern (alle Spalten)";
             var timer = new Timer { Interval = 250 };
             timer.Tick += (s, e) => { timer.Stop(); onChanged(FilterBox.Text); };
@@ -209,7 +210,7 @@ namespace Bente24.ManagementConsole.Sections
         /// <summary>Panel mit Rahmen um eine Tabelle.</summary>
         protected static Panel Framed(Control inner)
         {
-            var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(1), BackColor = Theme.Border };
+            var p = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(1), BackColor = Theme.Border };
             inner.Dock = DockStyle.Fill;
             p.Controls.Add(inner);
             return p;

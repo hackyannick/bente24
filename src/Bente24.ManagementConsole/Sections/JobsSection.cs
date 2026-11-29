@@ -54,7 +54,7 @@ namespace Bente24.ManagementConsole.Sections
             AddSeparator();
 
             Tools.Items.Add(new ToolStripLabel("Status:"));
-            _statusFilter = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AutoSize = false, Width = 170 };
+            _statusFilter = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AutoSize = false, Width = Dpi.S(170) };
             _statusFilter.Items.Add(new StatusItem());
             foreach (JobStatus s in Enum.GetValues(typeof(JobStatus))) _statusFilter.Items.Add(new StatusItem { Status = s });
             _statusFilter.SelectedIndex = 0;

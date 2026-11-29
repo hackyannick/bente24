@@ -45,11 +45,11 @@ namespace Bente24.ManagementConsole
             Theme.ApplyForm(this);
             Text = ProductInfo.Name + " – Managementkonsole";
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(1360, 840);
-            MinimumSize = new Size(960, 600);
+            Size = Dpi.Size(1360, 840);
+            MinimumSize = Dpi.Size(960, 600);
 
             // ---------------- Menü
-            var menu = new MenuStrip { BackColor = Color.White };
+            var menu = new MenuStrip { BackColor = Color.White, Font = Theme.Font, Padding = Dpi.Pad(4, 2, 0, 2) };
             var mFile = new ToolStripMenuItem("&Datei");
             mFile.DropDownItems.Add(new ToolStripMenuItem("Aktualisieren", null, async (s, e) =>
             {
@@ -67,12 +67,12 @@ namespace Bente24.ManagementConsole
             MainMenuStrip = menu;
 
             // ---------------- Statusleiste
-            var status = new StatusStrip { BackColor = Theme.NavBack, SizingGrip = true };
-            _lblServer = new ToolStripStatusLabel("Server: " + ConsoleSession.Api.BaseUrl) { Margin = new Padding(4, 3, 12, 2) };
-            _lblUser = new ToolStripStatusLabel("Angemeldet: " + DisplayUser()) { Margin = new Padding(0, 3, 12, 2) };
-            _lblRefresh = new ToolStripStatusLabel("") { Margin = new Padding(0, 3, 12, 2) };
+            var status = new StatusStrip { BackColor = Theme.NavBack, SizingGrip = true, Font = Theme.Font };
+            _lblServer = new ToolStripStatusLabel("Server: " + ConsoleSession.Api.BaseUrl) { Margin = Dpi.Pad(4, 3, 12, 2) };
+            _lblUser = new ToolStripStatusLabel("Angemeldet: " + DisplayUser()) { Margin = Dpi.Pad(0, 3, 12, 2) };
+            _lblRefresh = new ToolStripStatusLabel("") { Margin = Dpi.Pad(0, 3, 12, 2) };
             _lblMessage = new ToolStripStatusLabel("") { Spring = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted };
-            _progress = new ToolStripProgressBar { Style = ProgressBarStyle.Marquee, Visible = false, Size = new Size(110, 14), MarqueeAnimationSpeed = 30 };
+            _progress = new ToolStripProgressBar { Style = ProgressBarStyle.Marquee, Visible = false, Size = Dpi.Size(110, 14), MarqueeAnimationSpeed = 30 };
             status.Items.AddRange(new ToolStripItem[] { _lblServer, _lblUser, _lblRefresh, _lblMessage, _progress });
 
             // ---------------- Navigation
@@ -92,9 +92,9 @@ namespace Bente24.ManagementConsole
             _navList.DrawItem += DrawNavItem;
             _navList.SelectedIndexChanged += NavSelectionChanged;
 
-            var navPanel = new Panel { Dock = DockStyle.Left, Width = 230, BackColor = Theme.NavBack, Padding = new Padding(0, 8, 0, 0) };
+            var navPanel = new Panel { Dock = DockStyle.Left, Width = Dpi.S(230), BackColor = Theme.NavBack, Padding = Dpi.Pad(0, 8, 0, 0) };
             navPanel.Controls.Add(_navList);
-            var separator = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.Border };
+            var separator = new Panel { Dock = DockStyle.Left, Width = Dpi.S(1), BackColor = Theme.Border };
 
             _content = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
 
@@ -226,22 +226,22 @@ namespace Bente24.ManagementConsole
 
             if (item.IsHeader)
             {
-                var r = new Rectangle(bounds.X + 16, bounds.Y + bounds.Height / 3, bounds.Width - 20, bounds.Height);
+                var r = new Rectangle(bounds.X + Dpi.S(16), bounds.Y + bounds.Height / 3, bounds.Width - Dpi.S(20), bounds.Height);
                 TextRenderer.DrawText(g, item.Text, Theme.SmallFont, r, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.Top);
                 return;
             }
 
             if (selected)
             {
-                var sel = new Rectangle(bounds.X + 6, bounds.Y + 2, bounds.Width - 12, bounds.Height - 4);
-                using (var path = Theme.RoundedRect(sel, 5))
+                var sel = new Rectangle(bounds.X + Dpi.S(6), bounds.Y + Dpi.S(2), bounds.Width - Dpi.S(12), bounds.Height - Dpi.S(4));
+                using (var path = Theme.RoundedRect(sel, Dpi.S(5)))
                 using (var b = new SolidBrush(Theme.AccentLight))
                     g.FillPath(b, path);
                 using (var bar = new SolidBrush(Theme.Accent))
-                    g.FillRectangle(bar, bounds.X + 6, bounds.Y + bounds.Height / 4, 3, bounds.Height / 2);
+                    g.FillRectangle(bar, bounds.X + Dpi.S(6), bounds.Y + bounds.Height / 4, Dpi.S(3), bounds.Height / 2);
             }
 
-            var textRect = new Rectangle(bounds.X + 20, bounds.Y, bounds.Width - 70, bounds.Height);
+            var textRect = new Rectangle(bounds.X + Dpi.S(20), bounds.Y, bounds.Width - Dpi.S(70), bounds.Height);
             TextRenderer.DrawText(g, item.Text, selected ? _navBoldFont : _navList.Font, textRect,
                 Color.FromArgb(32, 33, 36), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
@@ -249,8 +249,8 @@ namespace Bente24.ManagementConsole
             {
                 var text = item.Badge > 99 ? "99+" : item.Badge.ToString();
                 var size = TextRenderer.MeasureText(text, Theme.SmallFont);
-                int w = Math.Max(size.Width + 8, size.Height + 4);
-                var badge = new Rectangle(bounds.Right - w - 14, bounds.Y + (bounds.Height - size.Height - 2) / 2, w, size.Height + 2);
+                int w = Math.Max(size.Width + Dpi.S(8), size.Height + Dpi.S(4));
+                var badge = new Rectangle(bounds.Right - w - Dpi.S(14), bounds.Y + (bounds.Height - size.Height - 2) / 2, w, size.Height + 2);
                 using (var path = Theme.RoundedRect(badge, badge.Height / 2))
                 using (var b = new SolidBrush(item.BadgeColor))
                     g.FillPath(b, path);
