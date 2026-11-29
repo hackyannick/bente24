@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Bente24 Self-Service</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 8h8.5a5 5 0 0 1 2.9 9.1A5.2 5.2 0 0 1 18 27H9z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- Login -->
+  <section id="login-view" class="login-view" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <div class="brand brand-lg">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text" data-portal-title>Bente24 Self-Service</span>
+      </div>
+      <p class="muted">Melden Sie sich an, um Software zu installieren oder Administratorrechte auf Zeit anzufordern.</p>
+      <label>Benutzername
+        <input id="login-user" name="username" autocomplete="username" required autofocus>
+      </label>
+      <label>Passwort
+        <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <div id="login-error" class="form-error" hidden></div>
+      <button type="submit" class="btn btn-primary btn-block" id="login-btn">Anmelden</button>
+      <p class="tiny muted" id="login-version"></p>
+    </form>
+  </section>
+
+  <!-- App -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-text" data-portal-title>Bente24 Self-Service</span>
+        </div>
+        <nav class="tabs" id="tabs" aria-label="Bereiche">
+          <button data-tab="catalog" class="tab active">Softwarekatalog</button>
+          <button data-tab="devices" class="tab">Meine Geräte</button>
+          <button data-tab="jobs" class="tab">Meine Anfragen</button>
+          <button data-tab="admin" class="tab">Admin auf Zeit</button>
+          <button data-tab="approvals" class="tab" data-admin-only hidden>Genehmigungen <span class="count" id="approval-count" hidden></span></button>
+        </nav>
+        <div class="user-menu">
+          <button class="user-button" id="user-button" aria-haspopup="true" aria-expanded="false">
+            <span class="avatar avatar-sm" id="user-avatar"></span>
+            <span class="user-name" id="user-name"></span>
+          </button>
+          <div class="dropdown" id="user-dropdown" hidden>
+            <div class="dropdown-head">
+              <strong id="dropdown-name"></strong>
+              <span class="muted tiny" id="dropdown-role"></span>
+            </div>
+            <button class="dropdown-item" id="btn-password">Passwort ändern</button>
+            <button class="dropdown-item" id="btn-logout">Abmelden</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Katalog -->
+      <section class="view" id="view-catalog">
+        <div class="view-head">
+          <div>
+            <h1>Softwarekatalog</h1>
+            <p class="muted">Wählen Sie eine Anwendung – sie wird automatisch auf Ihrem Gerät installiert.</p>
+          </div>
+          <div class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="catalog-search" type="search" placeholder="Software suchen …" aria-label="Software suchen">
+          </div>
+        </div>
+        <div class="chips" id="catalog-categories"></div>
+        <div class="grid" id="catalog-grid"></div>
+      </section>
+
+      <!-- Geräte -->
+      <section class="view" id="view-devices" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Meine Geräte</h1>
+            <p class="muted">Ihre verwalteten Rechner und deren Status.</p>
+          </div>
+        </div>
+        <div class="grid grid-wide" id="devices-grid"></div>
+      </section>
+
+      <!-- Anfragen -->
+      <section class="view" id="view-jobs" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Meine Anfragen</h1>
+            <p class="muted">Installationen und Deinstallationen, die Sie angefordert haben. Aktualisiert sich automatisch.</p>
+          </div>
+        </div>
+        <div class="card list-card" id="jobs-list"></div>
+      </section>
+
+      <!-- Admin auf Zeit -->
+      <section class="view" id="view-admin" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Admin auf Zeit</h1>
+            <p class="muted">Befristete lokale Administratorrechte für Ihr Gerät anfordern.</p>
+          </div>
+        </div>
+        <div class="two-col">
+          <form class="card form-card" id="admin-form">
+            <h2>Neue Anfrage</h2>
+            <label>Gerät
+              <select id="admin-device" required></select>
+            </label>
+            <label>Dauer: <strong id="admin-duration-label">60 Minuten</strong>
+              <input type="range" id="admin-duration" min="5" max="240" step="5" value="60">
+            </label>
+            <div class="range-scale"><span>5 min</span><span id="admin-duration-max">240 min</span></div>
+            <label>Grund
+              <textarea id="admin-reason" rows="3" placeholder="z.B. Treiber für Drucker installieren" required maxlength="500"></textarea>
+            </label>
+            <div class="form-error" id="admin-error" hidden></div>
+            <button class="btn btn-primary" type="submit" id="admin-submit">Rechte anfordern</button>
+            <p class="hint">
+              Nach der Freigabe können Sie bei Windows-Abfragen zur Benutzerkontensteuerung (UAC) Ihren
+              <strong>eigenen Benutzernamen und Ihr Passwort</strong> eingeben. Für dauerhaft erhöhte Rechte in
+              Ihrer Sitzung melden Sie sich einmal ab und wieder an. Nach Ablauf werden die Rechte automatisch entzogen.
+            </p>
+          </form>
+          <div>
+            <h2 class="section-title">Ihre Freigaben</h2>
+            <div class="stack" id="admin-grants"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Genehmigungen -->
+      <section class="view" id="view-approvals" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Genehmigungen</h1>
+            <p class="muted">Offene Self-Service-Anfragen, die eine Freigabe benötigen.</p>
+          </div>
+        </div>
+        <h2 class="section-title">Software-Anfragen</h2>
+        <div class="card list-card" id="approvals-jobs"></div>
+        <h2 class="section-title">Admin auf Zeit</h2>
+        <div class="card list-card" id="approvals-grants"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button class="icon-btn" id="modal-close" aria-label="Schließen">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-foot" id="modal-foot"></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

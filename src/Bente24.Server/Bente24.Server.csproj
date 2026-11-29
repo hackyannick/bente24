@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Bente24.Server</RootNamespace>
+    <AssemblyName>Bente24.Server</AssemblyName>
+    <AssemblyTitle>Bente24 Server</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bente24.Shared\Bente24.Shared.csproj" />
+    <ProjectReference Include="..\Bente24.Pxe\Bente24.Pxe.csproj" />
+    <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
