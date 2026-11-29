@@ -113,7 +113,7 @@ namespace Bente24.ManagementConsole.Sections
         /// <summary>Suchfeld rechts im ToolStrip.</summary>
         protected void AddFilterBox(Action<string> onChanged)
         {
-            FilterBox = new ToolStripTextBox { Alignment = ToolStripItemAlignment.Right, AutoSize = false, Width = 200, BorderStyle = BorderStyle.FixedSingle };
+            FilterBox = new ToolStripTextBox { Alignment = ToolStripItemAlignment.Right, AutoSize = false, Size = new Size(200, 23), BorderStyle = BorderStyle.FixedSingle };
             FilterBox.ToolTipText = "Filtern (alle Spalten)";
             var timer = new Timer { Interval = 250 };
             timer.Tick += (s, e) => { timer.Stop(); onChanged(FilterBox.Text); };

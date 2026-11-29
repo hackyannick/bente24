@@ -349,9 +349,11 @@ namespace Bente24.ManagementConsole.Sections
             public string PortalTitle { get { return _s.PortalTitle; } set { _s.PortalTitle = value; } }
 
             [Category(CatSelfService), DisplayName("Katalog-Anfragen automatisch genehmigen"), Description("Ja = Self-Service-Installationen starten sofort (außer bei Paketen mit „Genehmigung erforderlich“).")]
+            [TypeConverter(typeof(JaNeinConverter))]
             public bool AutoApproveCatalogRequests { get { return _s.AutoApproveCatalogRequests; } set { _s.AutoApproveCatalogRequests = value; } }
 
             [Category(CatSelfService), DisplayName("Admin auf Zeit automatisch genehmigen"), Description("Ja = Anfragen für befristete Administratorrechte werden ohne Prüfung aktiv.")]
+            [TypeConverter(typeof(JaNeinConverter))]
             public bool AutoApproveTempAdmin { get { return _s.AutoApproveTempAdmin; } set { _s.AutoApproveTempAdmin = value; } }
 
             [Category(CatSelfService), DisplayName("Admin auf Zeit: Standarddauer (Minuten)"), Description("Vorbelegung im Webportal.")]
@@ -361,12 +363,15 @@ namespace Bente24.ManagementConsole.Sections
             public int TempAdminMaxMinutes { get { return _s.TempAdminMaxMinutes; } set { _s.TempAdminMaxMinutes = Math.Max(5, value); } }
 
             [Category(CatPxe), DisplayName("PXE aktiviert"), Description("Aktiviert die PXE-Dienste (TFTP/ProxyDHCP) und die iPXE-Skripte.")]
+            [TypeConverter(typeof(JaNeinConverter))]
             public bool PxeEnabled { get { return _s.PxeEnabled; } set { _s.PxeEnabled = value; } }
 
             [Category(CatPxe), DisplayName("TFTP-Server aktiv"), Description("Liefert die iPXE-Bootdateien (undionly.kpxe, ipxe.efi) per TFTP aus.")]
+            [TypeConverter(typeof(JaNeinConverter))]
             public bool TftpEnabled { get { return _s.TftpEnabled; } set { _s.TftpEnabled = value; } }
 
             [Category(CatPxe), DisplayName("ProxyDHCP aktiv"), Description("Für Router wie die FRITZ!Box, bei denen keine DHCP-Optionen 66/67 gesetzt werden können. Nicht zusammen mit eigenen PXE-Optionen am DHCP-Server verwenden.")]
+            [TypeConverter(typeof(JaNeinConverter))]
             public bool ProxyDhcpEnabled { get { return _s.ProxyDhcpEnabled; } set { _s.ProxyDhcpEnabled = value; } }
 
             [Category(CatPxe), DisplayName("PXE-Server-IP"), Description("IP-Adresse dieses Servers im Client-Netz (Bindung für TFTP/ProxyDHCP).")]

@@ -231,3 +231,27 @@ namespace Bente24.ManagementConsole.Infrastructure
         }
     }
 }
+
+namespace Bente24.ManagementConsole.Infrastructure
+{
+    /// <summary>TypeConverter für PropertyGrid: zeigt bool als „Ja“/„Nein“.</summary>
+    internal class JaNeinConverter : BooleanConverter
+    {
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
+        {
+            if (destinationType == typeof(string) && value is bool) return (bool)value ? "Ja" : "Nein";
+            return base.ConvertTo(context, culture, value, destinationType);
+        }
+
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+        {
+            var s = value as string;
+            if (s != null)
+            {
+                if (string.Equals(s, "Ja", StringComparison.OrdinalIgnoreCase)) return true;
+                if (string.Equals(s, "Nein", StringComparison.OrdinalIgnoreCase)) return false;
+            }
+            return base.ConvertFrom(context, culture, value);
+        }
+    }
+}
