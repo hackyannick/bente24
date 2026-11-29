@@ -79,12 +79,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
   position: relative; box-shadow: 0 2px 8px rgba(59, 130, 246, .35);
 }
 .brand-mark::after {
-  content: ""; position: absolute; inset: 8px 9px 7px 10px; border-radius: 2px 7px 7px 2px;
-  border: 3px solid #fff; border-left-width: 4px;
+  content: "B"; position: absolute; inset: 0; display: grid; place-items: center;
+  color: #fff; font-weight: 800; font-size: 17px; letter-spacing: -.02em;
 }
 .brand-lg { font-size: 1.25rem; margin-bottom: 1rem; }
 .brand-lg .brand-mark { width: 38px; height: 38px; }
-.brand-lg .brand-mark::after { inset: 10px 11px 9px 13px; }
+.brand-lg .brand-mark::after { font-size: 21px; }
 
 /* ---------- Login ---------- */
 .login-view {
@@ -225,7 +225,8 @@ input[type="range"] { padding: 0; accent-color: var(--primary); background: tran
   width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex: none;
   font-weight: 700; color: #fff; font-size: 1.05rem; overflow: hidden; letter-spacing: -.02em;
 }
-.avatar img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.avatar { position: relative; }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .avatar-sm { width: 28px; height: 28px; border-radius: 999px; font-size: .78rem; }
 
 /* ---------- Badges ---------- */

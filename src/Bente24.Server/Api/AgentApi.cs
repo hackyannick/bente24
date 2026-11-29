@@ -27,6 +27,11 @@ namespace Bente24.Server.Api
             "", "00000000-0000-0000-0000-000000000000", "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", "03000200-0400-0500-0006-000700080009"
         };
 
+        private static string Keep(string newValue, string oldValue)
+        {
+            return string.IsNullOrWhiteSpace(newValue) ? oldValue : newValue.Trim();
+        }
+
         private static bool ValidSerial(string s) { return s != null && !JunkSerials.Contains(s.Trim()); }
         private static bool ValidUuid(string s) { return s != null && !JunkUuids.Contains(s.Trim()); }
 
@@ -84,14 +89,14 @@ namespace Bente24.Server.Api
                 }
                 device.Hostname = req.Hostname.Trim();
                 if (macs.Count > 0) device.MacAddresses = macs;
-                device.SerialNumber = req.SerialNumber;
-                device.SmbiosUuid = req.SmbiosUuid;
-                device.Manufacturer = req.Manufacturer;
-                device.Model = req.Model;
-                device.OsName = req.OsName;
-                device.OsVersion = req.OsVersion;
-                device.OsBuild = req.OsBuild;
-                device.AgentVersion = req.AgentVersion;
+                device.SerialNumber = Keep(req.SerialNumber, device.SerialNumber);
+                device.SmbiosUuid = Keep(req.SmbiosUuid, device.SmbiosUuid);
+                device.Manufacturer = Keep(req.Manufacturer, device.Manufacturer);
+                device.Model = Keep(req.Model, device.Model);
+                device.OsName = Keep(req.OsName, device.OsName);
+                device.OsVersion = Keep(req.OsVersion, device.OsVersion);
+                device.OsBuild = Keep(req.OsBuild, device.OsBuild);
+                device.AgentVersion = Keep(req.AgentVersion, device.AgentVersion);
                 device.IpAddress = remote;
                 device.LastSeenUtc = DateTime.UtcNow;
 

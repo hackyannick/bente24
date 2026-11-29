@@ -94,6 +94,10 @@ namespace Bente24.Server
 
         private static int RunConsole(ServerPaths paths, int? port)
         {
+            if (Platform.IsWindows)
+            {
+                try { Console.OutputEncoding = new System.Text.UTF8Encoding(false); } catch { }
+            }
             ServerApp app;
             try
             {

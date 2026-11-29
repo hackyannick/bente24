@@ -55,7 +55,7 @@ namespace Bente24.Server.Services
                 {
                     try
                     {
-                        _tftp = new TftpServer(_paths.PxeTftpDir, bind, m => AddLog("TFTP: " + m));
+                        _tftp = new TftpServer(_paths.PxeTftpDir, bind, AddLog);
                         _tftp.Start();
                         AddLog("TFTP-Server gestartet auf " + bind + ":69, Verzeichnis " + _paths.PxeTftpDir);
                     }
@@ -73,7 +73,7 @@ namespace Bente24.Server.Services
                     {
                         // IPAddress.Any → ProxyDhcpServer erkennt die eigene Adresse automatisch
                         var url = (s.PublicBaseUrl ?? "").TrimEnd('/') + "/pxe/boot.ipxe";
-                        _proxyDhcp = new ProxyDhcpServer(bind, url, m => AddLog("ProxyDHCP: " + m));
+                        _proxyDhcp = new ProxyDhcpServer(bind, url, AddLog);
                         _proxyDhcp.Start();
                         AddLog("ProxyDHCP gestartet auf " + bind + " (Ports 67/4011), iPXE-Skript: " + url);
                     }
