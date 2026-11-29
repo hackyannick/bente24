@@ -200,7 +200,9 @@ namespace Bente24.ManagementConsole.Dialogs
         private void FillOverview(Device d)
         {
             _overview.SuspendLayout();
+            var old = _overview.Controls.Cast<Control>().ToList();
             _overview.Controls.Clear();
+            foreach (var c in old) c.Dispose();
             _overview.RowStyles.Clear();
             _overview.RowCount = 0;
 

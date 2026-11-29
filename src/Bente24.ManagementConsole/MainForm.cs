@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Windows.Forms;
 using Bente24.ManagementConsole.Infrastructure;
 using Bente24.ManagementConsole.Sections;
@@ -104,6 +105,7 @@ namespace Bente24.ManagementConsole
             Controls.Add(menu);
 
             ConsoleSession.BusyChanged += OnBusyChanged;
+            ConsoleSession.SessionExpired += OnSessionExpired;
 
             _refreshTimer = new Timer { Interval = 15000 };
             _refreshTimer.Tick += RefreshTimerTick;
@@ -287,7 +289,8 @@ namespace Bente24.ManagementConsole
             }
             catch (Exception ex)
             {
-                SetMessage("Server nicht erreichbar: " + Ui.ErrorText(ex));
+                if (!ConsoleSession.HandleUnauthorized(ex))
+                    SetMessage("Server nicht erreichbar: " + Ui.ErrorText(ex));
             }
             finally
             {
@@ -313,6 +316,29 @@ namespace Bente24.ManagementConsole
             if (IsDisposed) return;
             if (InvokeRequired) { BeginInvoke(new Action(() => OnBusyChanged(sender, e))); return; }
             _progress.Visible = ConsoleSession.IsBusy;
+        }
+
+        private bool _expiredHandled;
+
+        private void OnSessionExpired(object sender, EventArgs e)
+        {
+            if (IsDisposed || _expiredHandled) return;
+            _expiredHandled = true;
+            BeginInvoke(new Action(() =>
+            {
+                _refreshTimer.Stop();
+                // offene Dialoge schließen, danach Hinweis und zurück zur Anmeldung
+                foreach (var f in Application.OpenForms.Cast<Form>().Where(f => f != this).ToList())
+                {
+                    try { f.Close(); } catch { /* egal */ }
+                }
+                BeginInvoke(new Action(() =>
+                {
+                    Ui.Warn(this, "Die Anmeldung ist abgelaufen oder ungültig (z.B. nach einem Neustart des Servers).\n\nBitte melden Sie sich erneut an.");
+                    LogoutRequested = true;
+                    Close();
+                }));
+            }));
         }
 
         // ---------------------------------------------------------------- Menüaktionen
@@ -361,6 +387,7 @@ namespace Bente24.ManagementConsole
             _refreshTimer.Stop();
             _refreshTimer.Dispose();
             ConsoleSession.BusyChanged -= OnBusyChanged;
+            ConsoleSession.SessionExpired -= OnSessionExpired;
             base.OnFormClosed(e);
         }
     }

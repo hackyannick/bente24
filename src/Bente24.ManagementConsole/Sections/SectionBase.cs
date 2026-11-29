@@ -15,7 +15,6 @@ namespace Bente24.ManagementConsole.Sections
     {
         private readonly List<KeyValuePair<ToolStripItem, Func<bool>>> _conditional = new List<KeyValuePair<ToolStripItem, Func<bool>>>();
         private bool _loading;
-        private bool _loadedOnce;
 
         protected readonly ToolStrip Tools;
         protected readonly Panel Body;
@@ -147,12 +146,12 @@ namespace Bente24.ManagementConsole.Sections
             {
                 await LoadDataAsync();
                 LastRefresh = DateTime.Now;
-                _loadedOnce = true;
                 RaiseStatus(Title + " aktualisiert");
             }
             catch (Exception ex)
             {
-                if (userInitiated || !_loadedOnce) Ui.Error(FindForm(), ex);
+                if (ConsoleSession.HandleUnauthorized(ex)) return;
+                if (userInitiated) Ui.Error(FindForm(), ex);
                 else RaiseStatus("Fehler beim Aktualisieren: " + Ui.ErrorText(ex));
             }
             finally

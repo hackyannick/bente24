@@ -122,7 +122,7 @@ namespace Bente24.ManagementConsole.Sections
                 {
                     var req = new CreateJobRequest { Type = JobType.Reboot };
                     req.Parameters["delaySeconds"] = dlg.DelaySeconds.ToString();
-                    req.Parameters["message"] = dlg.Message;
+                    req.Parameters["message"] = dlg.RebootMessage;
                     await Api.CreateJobAsync(d.Id, req);
                 }
                 await AfterChangeAsync("Neustart für " + devices.Count + " Gerät(e) angefordert");

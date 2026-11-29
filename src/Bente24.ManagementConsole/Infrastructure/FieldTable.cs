@@ -152,6 +152,7 @@ namespace Bente24.ManagementConsole.Infrastructure
             Controls.Add(ButtonPanel);
 
             CancelButton = CancelBtn;
+            AcceptButton = OkButton;
             OkButton.Click += OkClicked;
         }
 

@@ -21,6 +21,27 @@ namespace Bente24.ManagementConsole.Infrastructure
 
         public static event EventHandler BusyChanged;
 
+        /// <summary>Server meldet 401 (z.B. Token abgelaufen oder Server neu gestartet) – Neuanmeldung nötig.</summary>
+        public static event EventHandler SessionExpired;
+
+        private static bool _expiredRaised;
+
+        /// <summary>Prüft, ob die Ausnahme eine abgelaufene Anmeldung bedeutet, und löst ggf. <see cref="SessionExpired"/> aus.</summary>
+        public static bool HandleUnauthorized(Exception ex)
+        {
+            var agg = ex as AggregateException;
+            if (agg != null && agg.InnerExceptions.Count == 1) ex = agg.InnerExceptions[0];
+            var api = ex as ApiException;
+            if (api == null || api.StatusCode != System.Net.HttpStatusCode.Unauthorized || Login == null) return false;
+            if (!_expiredRaised)
+            {
+                _expiredRaised = true;
+                var h = SessionExpired;
+                if (h != null) h(null, EventArgs.Empty);
+            }
+            return true;
+        }
+
         public static bool IsBusy
         {
             get { return _busy > 0; }
@@ -30,6 +51,7 @@ namespace Bente24.ManagementConsole.Infrastructure
         {
             Api = api;
             Login = login;
+            _expiredRaised = false;
         }
 
         public static void Reset()

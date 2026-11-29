@@ -31,6 +31,19 @@ namespace Bente24.ManagementConsole.Infrastructure
             }
         }
 
+        public static DialogResult ShowModal(CommonDialog dialog, IWin32Window owner)
+        {
+            _modalDepth++;
+            try
+            {
+                return dialog.ShowDialog(owner);
+            }
+            finally
+            {
+                _modalDepth--;
+            }
+        }
+
         private static DialogResult Box(IWin32Window owner, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon,
             MessageBoxDefaultButton def = MessageBoxDefaultButton.Button1)
         {
@@ -49,6 +62,7 @@ namespace Bente24.ManagementConsole.Infrastructure
 
         public static void Error(IWin32Window owner, Exception ex)
         {
+            if (ConsoleSession.HandleUnauthorized(ex)) return;
             Box(owner, ErrorText(ex), "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 

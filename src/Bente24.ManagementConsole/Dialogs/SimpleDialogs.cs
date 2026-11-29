@@ -52,7 +52,7 @@ namespace Bente24.ManagementConsole.Dialogs
             get { return (int)_delay.Value * 60; }
         }
 
-        public new string Message
+        public string RebootMessage
         {
             get { return _message.Text; }
         }
@@ -185,8 +185,27 @@ namespace Bente24.ManagementConsole.Dialogs
                 Ui.Warn(this, "Die Passwörter stimmen nicht überein.");
                 return false;
             }
-            if (_own) await ConsoleSession.Api.ChangePasswordAsync(_old.Text, _new1.Text);
-            else await ConsoleSession.Api.SetUserPasswordAsync(_userName, _new1.Text);
+            if (_own)
+            {
+                try
+                {
+                    await ConsoleSession.Api.ChangePasswordAsync(_old.Text, _new1.Text);
+                }
+                catch (Bente24.Shared.Api.ApiException ex)
+                {
+                    if (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized || ex.StatusCode == System.Net.HttpStatusCode.BadRequest ||
+                        ex.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                    {
+                        Ui.Warn(this, "Das Passwort konnte nicht geändert werden: " + ex.Message);
+                        return false;
+                    }
+                    throw;
+                }
+            }
+            else
+            {
+                await ConsoleSession.Api.SetUserPasswordAsync(_userName, _new1.Text);
+            }
             return true;
         }
     }
