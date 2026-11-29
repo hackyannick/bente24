@@ -51,7 +51,7 @@ Die Konsole zeigt unter **PXE-Status**, welche Dateien fehlen.
 ### iPXE und wimboot herunterladen
 
 - <https://boot.ipxe.org/undionly.kpxe> → `pxe\tftp\undionly.kpxe`
-- <https://boot.ipxe.org/ipxe.efi> → `pxe\tftp\ipxe.efi`
+- <https://boot.ipxe.org/x86_64-efi/ipxe.efi> → `pxe\tftp\ipxe.efi`
 - <https://github.com/ipxe/wimboot/releases/latest/download/wimboot> → `pxe\http\wimboot`
 
 > **Secure Boot:** Die offiziellen `ipxe.efi`-Builds sind nicht von Microsoft signiert. Für UEFI-PXE muss Secure Boot im BIOS des Clients **deaktiviert** sein (oder Sie verwenden einen signierten Shim/iPXE-Build). Nach der Installation kann Secure Boot wieder aktiviert werden.
