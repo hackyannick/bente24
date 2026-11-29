@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{5A64DB8A-FA0A-4D80-8831-C51E3F3C78E7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bente24.Shared", "src\Bente24.Shared\Bente24.Shared.csproj", "{E8C28EBC-3876-404E-91BC-1B75B85853C3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bente24.Pxe", "src\Bente24.Pxe\Bente24.Pxe.csproj", "{A1BB2D79-3564-4D76-AD36-D187594282BF}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E8C28EBC-3876-404E-91BC-1B75B85853C3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E8C28EBC-3876-404E-91BC-1B75B85853C3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E8C28EBC-3876-404E-91BC-1B75B85853C3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E8C28EBC-3876-404E-91BC-1B75B85853C3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1BB2D79-3564-4D76-AD36-D187594282BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1BB2D79-3564-4D76-AD36-D187594282BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1BB2D79-3564-4D76-AD36-D187594282BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1BB2D79-3564-4D76-AD36-D187594282BF}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{E8C28EBC-3876-404E-91BC-1B75B85853C3} = {5A64DB8A-FA0A-4D80-8831-C51E3F3C78E7}
+		{A1BB2D79-3564-4D76-AD36-D187594282BF} = {5A64DB8A-FA0A-4D80-8831-C51E3F3C78E7}
+	EndGlobalSection
+EndGlobal
