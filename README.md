@@ -41,8 +41,21 @@ Alle Projekte zielen auf **.NET Framework 4.8** (C# 7.3) und lassen sich mit Vis
 
 ### 1. Bauen
 
+**Voraussetzung:** das **.NET SDK 6.0 oder neuer** (die Projekte nutzen das SDK-Projektformat und zielen auf .NET Framework 4.8;
+ein separates .NET 4.8 Developer Pack ist nicht nötig). Variante A – nur Kommandozeile:
+
 ```powershell
-.\build.ps1
+winget install Microsoft.DotNet.SDK.8
+```
+
+Variante B – Visual Studio: **Visual Studio 2022** (Community genügt, ab 17.8) mit der Workload
+**„.NET-Desktopentwicklung“** – darin ist das .NET SDK enthalten. Visual Studio 2019 kann das .NET SDK 8 nicht laden
+und meldet dann „Das .NET SDK konnte nicht gefunden werden“.
+
+Danach in einer **neuen** PowerShell im Repository-Ordner:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 Ergebnis in `publish\` (Server, Agent, ManagementConsole + Zips).

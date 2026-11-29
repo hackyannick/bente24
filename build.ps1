@@ -40,6 +40,17 @@ function Invoke-Build([string]$project, [string]$target) {
     Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip
 }
 
+$dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
+$sdks = if ($dotnet) { & dotnet --list-sdks 2>$null } else { $null }
+if (-not $sdks) {
+    Write-Host ""
+    Write-Host "Das .NET SDK wurde nicht gefunden." -ForegroundColor Red
+    Write-Host "Die Projekte zielen auf .NET Framework 4.8, benötigen zum Bauen aber das .NET SDK (6.0 oder neuer)."
+    Write-Host "Installation z.B. per:   winget install Microsoft.DotNet.SDK.8"
+    Write-Host "oder: https://dotnet.microsoft.com/download  (danach PowerShell neu öffnen)"
+    exit 1
+}
+
 New-Item -ItemType Directory -Force -Path $publish | Out-Null
 Invoke-Build 'Bente24.Server' 'Server'
 Invoke-Build 'Bente24.Agent' 'Agent'
