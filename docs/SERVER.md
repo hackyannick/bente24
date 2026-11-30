@@ -49,6 +49,7 @@ Standard: `%ProgramData%\Bente24\Server`
 | `pxe\http\` | `wimboot`, `winpe\BCD`, `winpe\boot.sdi`, `winpe\boot.wim` |
 | `db\recoverykeys.json` | BitLocker-Wiederherstellungsschlüssel (Kennwörter DPAPI-geschützt) |
 | `db\encryptioncommands.json` | offene PIN-/Rotations-/Anhalte-Befehle (PIN DPAPI-geschützt) |
+| `db\pbacredentials.json` | PBA-Kennwort-Verifier (PBKDF2-Salt + Hash, beim Login erzeugt) |
 | `secret.key` | nur ohne DPAPI (Mono/Tests): Schlüssel für die Geheimnis-Verschlüsselung |
 | `logs\server-yyyyMMdd.log` | Protokoll |
 | `wwwroot\` (optional) | überschreibt das mitgelieferte Webportal (eigenes Branding) |
@@ -65,7 +66,8 @@ System-Image (z.B. Proxmox-/Hyper-V-Backup der VM) – siehe `docs/ENCRYPTION.md
 - **Registrierungsschlüssel** – wird bei der Agent-Installation angegeben (`--key`).
 - **Self-Service** – automatische Genehmigung von Katalog-Anfragen bzw. Admin-auf-Zeit, maximale Dauer.
 - **PXE** – siehe `docs/PXE.md`.
-- **Festplattenverschlüsselung** (Bibi Endpoint Protection) – BitLocker-Richtlinie, Pre-Boot-PIN, siehe `docs/ENCRYPTION.md`.
+- **Festplattenverschlüsselung** (Bibi Endpoint Protection) – BitLocker-Richtlinie, Pre-Boot-PIN, Bibi PBA, siehe `docs/ENCRYPTION.md`.
+- **AD-Anmeldung** – Portal-/Konsolen-Login mit dem AD-Konto (LDAP/LDAPS), Quelle der PBA-Kennwörter, siehe `docs/AD.md`.
 
 ## Sicherheit
 
@@ -87,8 +89,8 @@ Alle Antworten JSON (camelCase, Enums als Strings), Fehler als `{"error": "…"}
 | Bereich | Endpunkte | Berechtigung |
 |---|---|---|
 | Auth | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password` | angemeldet (`Authorization: Bearer <token>`) |
-| Portal | `GET /api/portal/info` (anonym), `GET /api/portal/catalog`, `GET /api/portal/devices`, `POST /api/portal/install`, `GET /api/portal/jobs`, `GET/POST /api/portal/admingrants`, `POST /api/portal/admingrants/{id}/end`, `GET /api/portal/encryption`, `POST /api/portal/encryption/pin`, `POST /api/portal/encryption/recoverykey` | angemeldet (nur eigene Geräte) |
-| Admin | `/api/dashboard`, `/api/audit`, `/api/devices[/{id}[/jobs]]`, `/api/packages[/{id}[/file]]`, `/api/jobs[/{id}/approve\|reject\|cancel\|retry]`, `/api/admingrants[/{id}/approve\|reject\|revoke]`, `/api/users[/{name}[/password]]`, `/api/osimages`, `/api/deployments[/{id}/reset\|cancel]`, `/api/pxe/status`, `/api/settings`, `GET /api/devices/{id}/recoverykeys?includeSecrets=`, `GET /api/recoverykeys/search?keyId=&reason=`, `POST /api/devices/{id}/encryption/rotate\|suspend` | Rolle Admin |
+| Portal | `GET /api/portal/info` (anonym), `GET /api/portal/loginhint` (anonym), `GET /api/portal/catalog`, `GET /api/portal/devices`, `POST /api/portal/install`, `GET /api/portal/jobs`, `GET/POST /api/portal/admingrants`, `POST /api/portal/admingrants/{id}/end`, `GET /api/portal/encryption`, `POST /api/portal/encryption/pin`, `POST /api/portal/encryption/recoverykey` | angemeldet (nur eigene Geräte) |
+| Admin | `/api/dashboard`, `/api/audit`, `/api/devices[/{id}[/jobs]]`, `/api/packages[/{id}[/file]]`, `/api/jobs[/{id}/approve\|reject\|cancel\|retry]`, `/api/admingrants[/{id}/approve\|reject\|revoke]`, `/api/users[/{name}[/password]]`, `/api/osimages`, `/api/deployments[/{id}/reset\|cancel]`, `/api/pxe/status`, `/api/settings`, `POST /api/settings/directory/test`, `GET /api/devices/{id}/recoverykeys?includeSecrets=`, `GET /api/recoverykeys/search?keyId=&reason=`, `POST /api/devices/{id}/encryption/rotate\|suspend` | Rolle Admin |
 | Agent | `POST /api/agent/register` (Registrierungsschlüssel), `POST /api/agent/heartbeat`, `POST /api/agent/inventory`, `POST /api/agent/jobs/{id}/status`, `POST /api/agent/admingrants/{id}/status`, `GET /api/agent/packages/{id}/content`, `POST /api/agent/encryption/status\|escrow\|ack` | Header `X-Device-Id` + `X-Agent-Token` |
 | PXE | `GET /pxe/boot.ipxe`, `GET /pxe/files/{pfad}`, `GET /pxe/deploy/{id}/{datei}` | anonym |
 

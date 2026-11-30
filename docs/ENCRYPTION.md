@@ -69,9 +69,10 @@ Befehle vom Server (werden beim nächsten Abgleich, standardmäßig ≤ 1 Minute
 | Nicht unterstützt | BitLocker nicht verfügbar (z.B. Windows Home) |
 | Nicht erforderlich | Richtlinie aus oder Gerät ausgenommen |
 | Fehler | der Agent konnte die Richtlinie nicht umsetzen (Meldung beachten) |
+| PBA nicht aktiv | Bibi PBA ist für das Gerät freigeschaltet, aber nicht (vollständig) eingerichtet – Meldung beachten |
 
 Die Übersicht in der Konsole zählt *Geschützt* sowie alle „nicht konformen“ Zustände
-(PIN fehlt, Nicht verschlüsselt, Angehalten, Schlüssel nicht gesichert, TPM nicht bereit, Fehler).
+(PIN fehlt, Nicht verschlüsselt, Angehalten, Schlüssel nicht gesichert, TPM nicht bereit, Fehler, PBA nicht aktiv).
 
 ## Self-Service im Portal (Reiter „Verschlüsselung“)
 
@@ -94,6 +95,31 @@ Die Übersicht in der Konsole zählt *Geschützt* sowie alle „nicht konformen�
 
 Typische Auslöser: BIOS-/Firmware-Update ohne vorheriges Anhalten, Secure-Boot-Änderung, TPM-Reset,
 Umbau der Festplatte, zu viele PIN-Fehleingaben.
+
+## Bibi PBA – grafische Anmeldung vor dem Start (Pilot)
+
+Statt der BitLocker-PIN kann pro Gerät die **Bibi PBA** freigeschaltet werden (Konsole → Gerät → Verschlüsselung →
+„PBA aktivieren (Pilot)“). Die PBA ist ein UEFI-Programm vor dem Windows Boot Manager mit grafischer Anmeldung
+(Benutzername + Passwort, deutsches Tastaturlayout). Die Kennwörter stammen aus den **Portal-Anmeldungen** –
+mit AD-Anbindung also das AD-Passwort (`docs/AD.md`).
+
+**Wer darf sich anmelden?** Der Besitzer des Geräts und – wenn „Administratoren an jeder PBA zulassen“ aktiv ist – alle
+aktiven Administratoren (Notfallzugang). Voraussetzung: Die Person hat sich mindestens einmal im Portal angemeldet.
+Hat der **Besitzer** noch keinen PBA-Verifier, verteilt der Server die PBA **nicht** (sonst wäre er ausgesperrt);
+die Compliance meldet dann „Kein PBA-Kennwort vorhanden – der Besitzer muss sich einmal im Portal anmelden“.
+
+**Server-Logik:** Jeder Heartbeat enthält den Soll-Zustand (`AgentEncryptionInstructions.Pba`) mit Benutzerliste und
+`ConfigVersion` (Hash der Benutzerdatei `\EFI\Bibi\users.dat`). Meldet der Agent eine andere Version
+(z.B. nach einem neuen Portal-Login → neuer Verifier), ist das Gerät bis zur Aktualisierung *PBA nicht aktiv*;
+während der Agent BitLocker für den Übergang anhält, zeigt die Compliance „PBA wird beim nächsten Neustart aktiviert“.
+Bei aktiver PBA ist **keine PIN** erforderlich (die PIN-Eingabe im Portal ist für solche Geräte gesperrt).
+
+| Einstellung (Konsole) | Standard | Bedeutung |
+|---|---|---|
+| PBA-Iterationen | 60 000 | PBKDF2-Iterationen der Verifier (10 000 – 1 000 000) |
+| Administratoren an jeder PBA zulassen | Ja | Notfallzugang |
+| Organisation / Hinweistext | „Bibi Endpoint Protection“ | Anzeige auf dem Anmeldebildschirm |
+| Fehlversuche bis zur Sperre | 5 | 3 – 20 |
 
 ## Sicherheitshinweise
 
