@@ -20,6 +20,7 @@ namespace Bente24.ManagementConsole.Dialogs
         private readonly string _initialTab;
         private Device _device;
         private readonly FieldTable _encInfo;
+        private readonly FieldTable _pbaInfo;
         private readonly ItemGrid<VolumeEncryptionInfo> _volumes;
         private readonly ItemGrid<RecoveryKeyInfo> _keys;
         private readonly Label _keysHint;
@@ -115,7 +116,22 @@ namespace Bente24.ManagementConsole.Dialogs
             AddTab("Admin auf Zeit", Padded(_grants));
 
             // Verschlüsselung (Bibi Endpoint Protection)
-            _encInfo = new FieldTable { Dock = DockStyle.Top, AutoSize = true, AutoScroll = false, Padding = Dpi.Pad(4, 4, 4, 4) };
+            _encInfo = new FieldTable { Dock = DockStyle.Fill, AutoSize = true, AutoScroll = false, Padding = Dpi.Pad(4, 4, 4, 4) };
+            _pbaInfo = new FieldTable { Dock = DockStyle.Fill, AutoSize = true, AutoScroll = false, Padding = Dpi.Pad(4, 4, 4, 4) };
+            var encTop = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = Dpi.Pad(0)
+            };
+            encTop.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55F));
+            encTop.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45F));
+            encTop.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            encTop.Controls.Add(_encInfo, 0, 0);
+            encTop.Controls.Add(_pbaInfo, 1, 0);
 
             _volumes = new ItemGrid<VolumeEncryptionInfo> { KeySelector = v => (v.VolumeId ?? "") + "|" + v.MountPoint, MultiSelect = false };
             _volumes.AddColumn("Laufwerk", v => v.MountPoint, 35);
@@ -169,7 +185,7 @@ namespace Bente24.ManagementConsole.Dialogs
             var encPanel = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(8) };
             encPanel.Controls.Add(encGrids);
             encPanel.Controls.Add(encButtons);
-            encPanel.Controls.Add(_encInfo);
+            encPanel.Controls.Add(encTop);
             AddTab(EncryptionTab, encPanel);
 
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = Dpi.Pad(8), BackColor = Theme.NavBack };
@@ -399,14 +415,66 @@ namespace Bente24.ManagementConsole.Dialogs
             }
         }
 
+        private static void ClearTable(FieldTable table)
+        {
+            var old = table.Controls.Cast<Control>().ToList();
+            table.Controls.Clear();
+            foreach (var c in old) c.Dispose();
+            table.RowStyles.Clear();
+            table.RowCount = 0;
+        }
+
+        /// <summary>Bibi PBA (Pilot): Freischaltung und vom Agent gemeldeter Zustand.</summary>
+        private void FillPba(Device d)
+        {
+            _pbaInfo.SuspendLayout();
+            ClearTable(_pbaInfo);
+            _pbaInfo.AddSection("Bibi PBA (Pilot)");
+            var state = PbaRow("Zustand:", EncryptionUi.PbaState(d));
+            var color = EncryptionUi.PbaStateColor(d);
+            if (color.HasValue) state.ForeColor = color.Value;
+            state.Font = Theme.BoldFont;
+            PbaRow("Freigeschaltet:", d.PbaEnabled ? "Ja" : "Nein");
+            var p = EncryptionUi.PbaOf(d);
+            if (p == null)
+            {
+                _pbaInfo.AddHint(d.PbaEnabled
+                    ? "Der Agent hat noch keinen PBA-Zustand gemeldet."
+                    : "Die PBA ist für dieses Gerät nicht freigeschaltet (Aktion „Bibi PBA aktivieren (Pilot)…“).");
+                _pbaInfo.ResumeLayout();
+                return;
+            }
+            PbaRow("Unterstützt:", p.Supported ? "Ja" : "Nein" + (string.IsNullOrEmpty(p.UnsupportedReason) ? "" : " – " + p.UnsupportedReason));
+            PbaRow("UEFI:", p.FirmwareUefi ? "Ja" : "Nein (Legacy-BIOS)");
+            var sb = PbaRow("Secure Boot:", p.SecureBootEnabled ? "An (muss für die PBA aus sein)" : "Aus");
+            if (p.SecureBootEnabled && d.PbaEnabled) sb.ForeColor = Theme.Warn;
+            PbaRow("Installiert:", p.Installed ? "Ja" : "Nein");
+            PbaRow("Booteintrag zuerst:", p.BootEntryFirst ? "Ja" : "Nein" + (string.IsNullOrEmpty(p.BootEntryId) ? "" : " (" + p.BootEntryId + ")"));
+            PbaRow("TPM-Bindung:", p.ProtectorBound ? "Ja (PCR 0, 2, 4, 8, 11)" : "Nein");
+            PbaRow("Benutzerdatei:", string.IsNullOrEmpty(p.ConfigVersion) ? "–" : "Version " + p.ConfigVersion);
+            PbaRow("Benutzer:", p.UserCount.ToString());
+            if (p.AwaitingReboot) PbaRow("Neustart:", "Ausstehend – BitLocker ist für den Übergang angehalten");
+            if (!string.IsNullOrEmpty(p.LastError))
+            {
+                var err = PbaRow("Letzter Fehler:", p.LastError);
+                err.ForeColor = Theme.Error;
+            }
+            _pbaInfo.ResumeLayout();
+        }
+
+        private Label PbaRow(string caption, string value)
+        {
+            var l = new Label { Text = string.IsNullOrEmpty(value) ? "–" : value, AutoSize = true, MaximumSize = Dpi.Size(360, 0), Margin = Dpi.Pad(3, 5, 3, 0) };
+            _pbaInfo.AddField(caption, l);
+            l.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            return l;
+        }
+
         private void FillEncryption(Device d)
         {
+            FillPba(d);
             _encInfo.SuspendLayout();
-            var old = _encInfo.Controls.Cast<Control>().ToList();
-            _encInfo.Controls.Clear();
-            foreach (var c in old) c.Dispose();
-            _encInfo.RowStyles.Clear();
-            _encInfo.RowCount = 0;
+            ClearTable(_encInfo);
 
             var s = d.Encryption;
             if (s == null)
@@ -428,7 +496,9 @@ namespace Bente24.ManagementConsole.Dialogs
                 (string.IsNullOrEmpty(s.UnavailableReason) ? "" : " – " + s.UnavailableReason));
             EncRow("TPM:", EncryptionUi.Tpm(s));
             var os = EncryptionUi.OsVolume(d);
-            EncRow("Pre-Boot-PIN:", os == null ? "–" : EncryptionUi.HasPin(os) ? "Aktiv (TPM + PIN)" : "Nicht gesetzt");
+            EncRow("Pre-Boot-PIN:", os == null ? "–"
+                : EncryptionUi.HasPin(os) ? "Aktiv (TPM + PIN)"
+                : d.PbaEnabled ? "Entfällt (Bibi PBA)" : "Nicht gesetzt");
             if (s.PinChangePending) EncRow("PIN-Änderung:", "Ausstehend – wird beim nächsten Kontakt des Agents übernommen");
             EncRow("Ausnahme:", d.EncryptionExempt ? "Ja – Gerät ist von der Richtlinie ausgenommen" : "Nein");
             EncRow("Letzte Meldung:", Format.Local(s.ReportedUtc));
@@ -443,7 +513,7 @@ namespace Bente24.ManagementConsole.Dialogs
 
         private Label EncRow(string caption, string value)
         {
-            var l = new Label { Text = string.IsNullOrEmpty(value) ? "–" : value, AutoSize = true, MaximumSize = Dpi.Size(700, 0), Margin = Dpi.Pad(3, 5, 3, 0) };
+            var l = new Label { Text = string.IsNullOrEmpty(value) ? "–" : value, AutoSize = true, MaximumSize = Dpi.Size(420, 0), Margin = Dpi.Pad(3, 5, 3, 0) };
             _encInfo.AddField(caption, l);
             l.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             return l;

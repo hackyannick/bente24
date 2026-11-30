@@ -29,6 +29,7 @@ namespace Bente24.ManagementConsole.Sections
             Grid.AddColumn("Modell", d => Join(d.Manufacturer, d.Model), 100);
             Grid.AddColumn("Seriennr.", d => d.SerialNumber, 70);
             Grid.AddColumn("Verschlüsselung", EncryptionUi.Summary, 80, null, EncryptionUi.SummaryColor);
+            Grid.AddColumn("PBA", EncryptionUi.PbaState, 60, null, EncryptionUi.PbaStateColor);
             Grid.AddDateColumn("Zuletzt gesehen", d => d.LastSeenUtc);
             Grid.AddColumn("Agent", d => d.AgentVersion, 45);
 
@@ -44,6 +45,10 @@ namespace Bente24.ManagementConsole.Sections
             enc.DropDownItems.Add(new ToolStripSeparator());
             AddMenuItem(enc, "Von Richtlinie ausnehmen…", () => SetExemptAsync(true), () => Grid.SelectedItems.Any(d => !d.EncryptionExempt));
             AddMenuItem(enc, "Ausnahme aufheben…", () => SetExemptAsync(false), () => Grid.SelectedItems.Any(d => d.EncryptionExempt));
+            enc.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuItem(enc, "Bibi PBA aktivieren (Pilot)…", () => SetPbaAsync(true), () => Grid.SelectedItems.Any(d => !d.PbaEnabled));
+            AddMenuItem(enc, "Bibi PBA deaktivieren…", () => SetPbaAsync(false), () => Grid.SelectedItems.Any(d => d.PbaEnabled));
+            enc.DropDownItems.Add(new ToolStripSeparator());
             AddMenuItem(enc, "Verschlüsselungsdetails…", ShowEncryptionDetailsAsync, () => HasSingleSelection);
             var more = AddDropDown("Weitere Aktionen", () => HasSelection);
             AddMenuItem(more, "PowerShell-Skript ausführen…", RunScriptAsync, () => HasSelection);
@@ -192,6 +197,12 @@ namespace Bente24.ManagementConsole.Sections
         {
             if (await EncryptionActions.SetExemptAsync(Owner, Grid.SelectedItems, exempt))
                 await AfterChangeAsync(exempt ? "Ausnahme gesetzt" : "Ausnahme aufgehoben");
+        }
+
+        private async Task SetPbaAsync(bool enable)
+        {
+            if (await EncryptionActions.SetPbaAsync(Owner, Grid.SelectedItems, enable))
+                await AfterChangeAsync(enable ? "Bibi PBA freigeschaltet" : "Bibi PBA deaktiviert");
         }
 
         private async Task ShowEncryptionDetailsAsync()

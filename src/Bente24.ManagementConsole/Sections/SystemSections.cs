@@ -140,14 +140,16 @@ namespace Bente24.ManagementConsole.Sections
             Grid.AddColumn("Rolle", u => Texts.Of(u.Role), 60, null, u => u.Role == UserRole.Admin ? Theme.Accent : (Color?)null);
             Grid.AddColumn("Aktiv", u => u.Enabled ? "Ja" : "Nein", 35, null, u => u.Enabled ? (Color?)null : Theme.Error);
             Grid.AddColumn("E-Mail", u => u.Email, 90);
+            Grid.AddColumn("Quelle", u => u.IsDirectoryUser ? "AD" : "Lokal", 35, null, u => u.IsDirectoryUser ? Theme.Accent : (Color?)null);
             Grid.AddColumn("Windows-Konto", u => u.WindowsAccount, 100);
             Grid.AddColumn("Admin auf Zeit", u => u.CanRequestTempAdmin ? "Erlaubt" : "Nein", 50);
             Grid.AddColumn("Max. Minuten", u => u.MaxTempAdminMinutes, 45);
             Grid.AddDateColumn("Letzte Anmeldung", u => u.LastLoginUtc);
+            Grid.AddDateColumn("PBA-Kennwort vom", u => u.PbaCredentialUtc);
 
             AddButton("Neu…", () => EditAsync(null));
             AddButton("Bearbeiten…", () => EditAsync(Grid.SelectedItem), () => HasSingleSelection);
-            AddButton("Passwort zurücksetzen…", ResetPasswordAsync, () => HasSingleSelection);
+            AddButton("Passwort zurücksetzen…", ResetPasswordAsync, () => HasSingleSelection && !Grid.SelectedItem.IsDirectoryUser);
             AddButton("Löschen…", DeleteAsync, () => HasSelection && Grid.SelectedItems.All(u => !IsSelf(u)));
         }
 
@@ -223,6 +225,7 @@ namespace Bente24.ManagementConsole.Sections
             AddButton("Verwerfen", DiscardAsync, () => _dirty);
             AddSeparator();
             AddButton("Enrollment-Key neu generieren", RegenerateKeyAsync, () => _settings != null);
+            AddButton("AD-Verbindung testen…", TestDirectoryAsync, () => _settings != null);
 
             _grid = new PropertyGrid
             {
@@ -328,6 +331,46 @@ namespace Bente24.ManagementConsole.Sections
             await RefreshDataAsync(true);
         }
 
+        private async Task TestDirectoryAsync()
+        {
+            if (_settings == null) return;
+            if (_dirty)
+            {
+                if (!Ui.Confirm(Owner, "Ungespeicherte Änderungen zuerst speichern?\n\n" +
+                                       "Der Test verwendet die auf dem Server gespeicherten AD-Einstellungen."))
+                    return;
+                await SaveAsync();
+                if (_dirty) return; // Speichern fehlgeschlagen/abgebrochen
+            }
+            var dir = _settings.Directory;
+            if (dir == null || !dir.Enabled || string.IsNullOrWhiteSpace(dir.Server))
+            {
+                if (!Ui.Confirm(Owner, "Die AD-Anmeldung ist nicht aktiviert oder es ist kein Server eingetragen.\n\nTrotzdem testen?"))
+                    return;
+            }
+            using (var dlg = new DirectoryTestDialog())
+            {
+                if (Ui.ShowModal(dlg, Owner) != DialogResult.OK || dlg.Result == null) return;
+                var r = dlg.Result;
+                var sb = new StringBuilder();
+                sb.AppendLine(r.Success ? "Erfolg: Anmeldung am AD war erfolgreich." : "Fehler: Anmeldung am AD fehlgeschlagen.");
+                if (!string.IsNullOrEmpty(r.Message)) sb.AppendLine(r.Message);
+                if (r.Success)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("Anzeigename:   " + (r.DisplayName ?? "–"));
+                    sb.AppendLine("Windows-Konto: " + (r.WindowsAccount ?? "–"));
+                    sb.AppendLine("Rolle:         " + (r.IsAdmin ? "Admin (Mitglied der Admin-Gruppe)" : "Benutzer"));
+                    sb.AppendLine();
+                    sb.AppendLine("Gruppen:");
+                    if (r.Groups == null || r.Groups.Count == 0) sb.AppendLine("  (keine ermittelt)");
+                    else foreach (var g in r.Groups) sb.AppendLine("  " + g);
+                }
+                using (var view = new TextViewDialog("AD-Verbindungstest", sb.ToString()))
+                    Ui.ShowModal(view, Owner);
+            }
+        }
+
         private async Task RegenerateKeyAsync()
         {
             if (!Ui.Confirm(Owner, "Neuen Enrollment-Key erzeugen und speichern?\n\n" +
@@ -349,6 +392,16 @@ namespace Bente24.ManagementConsole.Sections
                 _s = s;
                 // ältere Server liefern evtl. keine Verschlüsselungsrichtlinie
                 if (_s.Encryption == null) _s.Encryption = new EncryptionPolicy();
+                if (_s.Directory == null) _s.Directory = new DirectorySettings();
+            }
+
+            private DirectorySettings Dir
+            {
+                get
+                {
+                    if (_s.Directory == null) _s.Directory = new DirectorySettings();
+                    return _s.Directory;
+                }
             }
 
             private EncryptionPolicy Enc
@@ -365,6 +418,8 @@ namespace Bente24.ManagementConsole.Sections
             private const string CatPxe = "3. PXE / Netzwerkboot";
             private const string CatDeploy = "4. OS-Deployment";
             private const string CatEncryption = "5. Festplattenverschlüsselung (BitLocker)";
+            private const string CatPba = "6. Bibi PBA (Pilot)";
+            private const string CatDirectory = "7. Active Directory (LDAP)";
 
             [Category(CatGeneral), DisplayName("Öffentliche Server-URL"), Description("URL, unter der Agents und iPXE den Server erreichen, z.B. http://192.168.178.10:8080 (kein localhost!).")]
             public string PublicBaseUrl { get { return _s.PublicBaseUrl; } set { _s.PublicBaseUrl = value; } }
@@ -470,6 +525,51 @@ namespace Bente24.ManagementConsole.Sections
             [Category(CatEncryption), DisplayName("Schlüssel nach Abruf rotieren"), Description("Ja = ein angezeigter oder im Portal abgerufener Wiederherstellungsschlüssel wird danach automatisch durch einen neuen ersetzt.")]
             [TypeConverter(typeof(JaNeinConverter))]
             public bool EncryptionRotateAfterUse { get { return Enc.RotateRecoveryKeyAfterUse; } set { Enc.RotateRecoveryKeyAfterUse = value; } }
+
+            [Category(CatPba), DisplayName("PBA: Iterationen"), Description("PBKDF2-Iterationen für die PBA-Kennwort-Verifier (Standard 60000). Höher = langsamer zu knacken, aber längere Prüfzeit vor dem Start. Gilt für neu erzeugte Verifier (nächster Portal-Login).")]
+            public int PbaIterations { get { return Enc.PbaIterations; } set { Enc.PbaIterations = Math.Max(10000, Math.Min(1000000, value)); } }
+
+            [Category(CatPba), DisplayName("PBA: Admins als Notfallzugang"), Description("Ja = Administratoren mit PBA-Kennwort können sich an jeder PBA anmelden (Notfall-/Helpdesk-Zugang).")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool PbaIncludeAdmins { get { return Enc.PbaIncludeAdmins; } set { Enc.PbaIncludeAdmins = value; } }
+
+            [Category(CatPba), DisplayName("PBA: Organisation"), Description("Name, der auf dem PBA-Anmeldebildschirm angezeigt wird.")]
+            public string PbaOrganization { get { return Enc.PbaOrganization; } set { Enc.PbaOrganization = value; } }
+
+            [Category(CatPba), DisplayName("PBA: Hinweistext"), Description("Hinweis auf dem PBA-Anmeldebildschirm, z.B. „Bitte mit Ihrem Windows-Benutzernamen und Passwort anmelden.“")]
+            public string PbaMessage { get { return Enc.PbaMessage; } set { Enc.PbaMessage = value; } }
+
+            [Category(CatPba), DisplayName("PBA: Fehlversuche bis Sperre"), Description("Anzahl falscher Anmeldungen, nach der die PBA eine Wartezeit erzwingt (1–20).")]
+            public int PbaMaxFailedAttempts { get { return Enc.PbaMaxFailedAttempts; } set { Enc.PbaMaxFailedAttempts = Math.Max(1, Math.Min(20, value)); } }
+
+            [Category(CatDirectory), DisplayName("Aktiviert"), Description("Ja = Anmeldung an Portal und Konsole mit AD-Konten (LDAP-Bind). Beim Portal-Login wird zugleich das PBA-Kennwort aktualisiert.")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool DirectoryEnabled { get { return Dir.Enabled; } set { Dir.Enabled = value; } }
+
+            [Category(CatDirectory), DisplayName("Server"), Description("Hostname oder IP eines Domänencontrollers, z.B. dc01.ad.example.local.")]
+            public string DirectoryServer { get { return Dir.Server; } set { Dir.Server = value; } }
+
+            [Category(CatDirectory), DisplayName("Port"), Description("389 für LDAP, 636 für LDAPS.")]
+            public int DirectoryPort { get { return Dir.Port; } set { Dir.Port = Math.Max(1, Math.Min(65535, value)); } }
+
+            [Category(CatDirectory), DisplayName("LDAPS (SSL/TLS)"), Description("Ja = verschlüsselte Verbindung (Port 636, Zertifikat des DC muss vertrauenswürdig sein). Empfohlen, da sonst Passwörter im Klartext übertragen werden können.")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool DirectoryUseSsl { get { return Dir.UseSsl; } set { Dir.UseSsl = value; } }
+
+            [Category(CatDirectory), DisplayName("Domäne (DNS)"), Description("DNS-Name der Domäne bzw. UPN-Suffix, z.B. ad.example.local – Anmeldung als benutzer@domäne.")]
+            public string DirectoryDomainDns { get { return Dir.DomainDns; } set { Dir.DomainDns = value; } }
+
+            [Category(CatDirectory), DisplayName("Domäne (NetBIOS)"), Description("NetBIOS-Name der Domäne, z.B. AD – ergibt das Windows-Konto AD\\benutzer für „Admin auf Zeit“.")]
+            public string DirectoryDomainNetbios { get { return Dir.DomainNetbios; } set { Dir.DomainNetbios = value; } }
+
+            [Category(CatDirectory), DisplayName("Such-Basis-DN"), Description("z.B. DC=ad,DC=example,DC=local – leer = aus der DNS-Domäne ableiten.")]
+            public string DirectoryBaseDn { get { return Dir.BaseDn; } set { Dir.BaseDn = value; } }
+
+            [Category(CatDirectory), DisplayName("Benutzergruppe (DN)"), Description("Optional: nur Mitglieder dieser Gruppe dürfen sich anmelden, z.B. CN=Bente24-Benutzer,OU=Gruppen,DC=ad,DC=example,DC=local.")]
+            public string DirectoryUserGroupDn { get { return Dir.UserGroupDn; } set { Dir.UserGroupDn = value; } }
+
+            [Category(CatDirectory), DisplayName("Admin-Gruppe (DN)"), Description("Optional: Mitglieder dieser Gruppe erhalten die Rolle Admin (Konsole, Genehmigungen).")]
+            public string DirectoryAdminGroupDn { get { return Dir.AdminGroupDn; } set { Dir.AdminGroupDn = value; } }
 
             [Category(CatGeneral), DisplayName("Zuletzt geändert"), ReadOnly(true)]
             public string Modified { get { return Format.Local(_s.ModifiedUtc); } }

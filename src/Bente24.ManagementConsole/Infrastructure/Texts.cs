@@ -113,7 +113,8 @@ namespace Bente24.ManagementConsole.Infrastructure
                     { (int)EncryptionCompliance.RecoveryKeyNotEscrowed, "Schlüssel nicht gesichert" },
                     { (int)EncryptionCompliance.TpmNotReady, "TPM nicht bereit" },
                     { (int)EncryptionCompliance.NotSupported, "Nicht unterstützt" },
-                    { (int)EncryptionCompliance.Error, "Fehler" }
+                    { (int)EncryptionCompliance.Error, "Fehler" },
+                    { (int)EncryptionCompliance.PbaNotActive, "PBA nicht aktiv" }
                 }
             },
             {
@@ -199,7 +200,8 @@ namespace Bente24.ManagementConsole.Infrastructure
                 case EncryptionCompliance.InProgress: return Theme.Info;
                 case EncryptionCompliance.PinMissing:
                 case EncryptionCompliance.ProtectionSuspended:
-                case EncryptionCompliance.TpmNotReady: return Theme.Warn;
+                case EncryptionCompliance.TpmNotReady:
+                case EncryptionCompliance.PbaNotActive: return Theme.Warn;
                 case EncryptionCompliance.NotEncrypted:
                 case EncryptionCompliance.RecoveryKeyNotEscrowed:
                 case EncryptionCompliance.Error: return Theme.Error;

@@ -16,10 +16,11 @@ namespace Bente24.ManagementConsole.Dialogs
         private readonly PortalUser _original;
         private readonly TextBox _userName, _displayName, _email, _windowsAccount, _password, _password2;
         private readonly ComboBox _role;
-        private readonly CheckBox _enabled, _canTempAdmin;
+        private readonly CheckBox _enabled, _canTempAdmin, _isDirectory;
+        private readonly Label _passwordHint;
         private readonly NumericUpDown _maxMinutes;
 
-        public UserEditDialog(PortalUser user) : base(user == null ? "Neuer Benutzer" : "Benutzer bearbeiten – " + user.UserName, 560, user == null ? 520 : 440)
+        public UserEditDialog(PortalUser user) : base(user == null ? "Neuer Benutzer" : "Benutzer bearbeiten – " + user.UserName, 560, user == null ? 620 : 540)
         {
             _original = user;
             var u = user ?? new PortalUser { Enabled = true, CanRequestTempAdmin = true, MaxTempAdminMinutes = 60, Role = UserRole.User };
@@ -36,14 +37,23 @@ namespace Bente24.ManagementConsole.Dialogs
             _enabled = new CheckBox { Text = "Konto aktiv", Checked = u.Enabled };
             Fields.AddCheck(_enabled);
 
+            Fields.AddSection("Anmeldung");
+            _isDirectory = new CheckBox { Text = "AD-Benutzer (Anmeldung per LDAP)", Checked = u.IsDirectoryUser };
+            Fields.AddCheck(_isDirectory);
+            Fields.AddHint("AD-Benutzer melden sich mit ihrem Windows-/AD-Passwort an (Einstellungen → Active Directory). " +
+                           "Der Benutzername muss dem AD-Anmeldenamen (sAMAccountName) entsprechen. Ein lokales Passwort wird nicht gespeichert. " +
+                           "Beim Portal-Login wird außerdem das PBA-Kennwort für die Bibi PBA aktualisiert." +
+                           (u.PbaCredentialUtc.HasValue ? " Letzte Aktualisierung: " + Format.Local(u.PbaCredentialUtc) + "." : ""));
+
             if (user == null)
             {
-                Fields.AddSection("Passwort");
                 _password = new TextBox { UseSystemPasswordChar = true };
                 _password2 = new TextBox { UseSystemPasswordChar = true };
                 Fields.AddField("Passwort: *", _password);
                 Fields.AddField("Wiederholen: *", _password2);
-                Fields.AddHint("Mindestens 8 Zeichen.");
+                _passwordHint = Fields.AddHint("Mindestens 8 Zeichen.");
+                _isDirectory.CheckedChanged += (s, e) => UpdatePasswordFields();
+                UpdatePasswordFields();
             }
 
             Fields.AddSection("Admin auf Zeit");
@@ -57,6 +67,21 @@ namespace Bente24.ManagementConsole.Dialogs
             Fields.AddField("Maximale Dauer (Min.):", _maxMinutes).Control.Anchor = AnchorStyles.Left;
         }
 
+        private void UpdatePasswordFields()
+        {
+            if (_password == null) return;
+            bool local = !_isDirectory.Checked;
+            _password.Enabled = local;
+            _password2.Enabled = local;
+            if (!local)
+            {
+                _password.Text = "";
+                _password2.Text = "";
+            }
+            if (_passwordHint != null)
+                _passwordHint.Text = local ? "Mindestens 8 Zeichen." : "Nicht erforderlich – Anmeldung mit dem AD-Passwort.";
+        }
+
         protected override async Task<bool> OnOkAsync()
         {
             var name = _userName.Text.Trim();
@@ -65,7 +90,8 @@ namespace Bente24.ManagementConsole.Dialogs
                 Ui.Warn(this, "Der Benutzername muss 2–64 Zeichen lang sein (Buchstaben, Ziffern, . _ @ -).");
                 return false;
             }
-            if (_original == null)
+            bool directory = _isDirectory.Checked;
+            if (_original == null && !directory)
             {
                 if (_password.Text.Length < 8)
                 {
@@ -96,10 +122,11 @@ namespace Bente24.ManagementConsole.Dialogs
             u.WindowsAccount = _windowsAccount.Text.Trim();
             u.CanRequestTempAdmin = _canTempAdmin.Checked;
             u.MaxTempAdminMinutes = (int)_maxMinutes.Value;
+            u.IsDirectoryUser = directory;
             u.PasswordHash = null;
 
             var api = ConsoleSession.Api;
-            if (_original == null) await api.CreateUserAsync(u, _password.Text);
+            if (_original == null) await api.CreateUserAsync(u, directory ? null : _password.Text);
             else await api.UpdateUserAsync(u);
             return true;
         }

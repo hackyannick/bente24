@@ -49,7 +49,8 @@ namespace Bente24.ManagementConsole.Sections
             Grid.AddColumn("Compliance", EncryptionUi.Summary, 90, null, EncryptionUi.SummaryColor);
             Grid.AddColumn("Fortschritt", EncryptionUi.Progress, 45);
             Grid.AddColumn("Systemlaufwerk", EncryptionUi.OsProtection, 100);
-            Grid.AddColumn("PIN (PBA)", EncryptionUi.Pin, 50);
+            Grid.AddColumn("PIN", EncryptionUi.Pin, 45);
+            Grid.AddColumn("Bibi PBA (Pilot)", EncryptionUi.PbaState, 90, null, EncryptionUi.PbaStateColor);
             Grid.AddColumn("TPM", d => EncryptionUi.Tpm(d.Encryption), 60);
             Grid.AddColumn("Wiederh.-Schlüssel", d => d.Encryption == null ? (object)null : EncryptionUi.RecoveryKeyCount(d), 45);
             Grid.AddColumn("Hinweis", d => d.Encryption != null
@@ -70,6 +71,11 @@ namespace Bente24.ManagementConsole.Sections
                 () => Grid.SelectedItems.Any(d => !d.EncryptionExempt));
             AddMenuItem(actions, "Ausnahme aufheben…", () => SetExemptAsync(false),
                 () => Grid.SelectedItems.Any(d => d.EncryptionExempt));
+            actions.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuItem(actions, "Bibi PBA aktivieren (Pilot)…", () => SetPbaAsync(true),
+                () => Grid.SelectedItems.Any(d => !d.PbaEnabled));
+            AddMenuItem(actions, "Bibi PBA deaktivieren…", () => SetPbaAsync(false),
+                () => Grid.SelectedItems.Any(d => d.PbaEnabled));
             AddSeparator();
 
             Tools.Items.Add(new ToolStripLabel("Anzeigen:"));
@@ -148,6 +154,12 @@ namespace Bente24.ManagementConsole.Sections
             var devices = Grid.SelectedItems;
             if (await EncryptionActions.SuspendAsync(Owner, devices))
                 await AfterChangeAsync("BitLocker-Pause für " + devices.Count + " Gerät(e) angefordert");
+        }
+
+        private async Task SetPbaAsync(bool enable)
+        {
+            if (await EncryptionActions.SetPbaAsync(Owner, Grid.SelectedItems, enable))
+                await AfterChangeAsync(enable ? "Bibi PBA freigeschaltet" : "Bibi PBA deaktiviert");
         }
 
         private async Task SetExemptAsync(bool exempt)

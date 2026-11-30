@@ -104,6 +104,46 @@ namespace Bente24.ManagementConsole.Dialogs
                 .Sum(v => v.RecoveryProtectorIds.Count);
         }
 
+        // ---------------- Bibi PBA (Pilot) ----------------
+
+        public static PbaStatus PbaOf(Device d)
+        {
+            return d == null || d.Encryption == null ? null : d.Encryption.Pba;
+        }
+
+        /// <summary>Kurztext zum PBA-Zustand: "Aktiv", "Aktivierung beim nächsten Neustart", "Nicht aktiv: …", "Nicht unterstützt: …" oder "–".</summary>
+        public static string PbaState(Device d)
+        {
+            if (d == null || !d.PbaEnabled) return "–";
+            var p = PbaOf(d);
+            if (p == null) return "Freigeschaltet – noch keine Meldung";
+            if (p.IsActive && !p.AwaitingReboot) return "Aktiv";
+            if (p.AwaitingReboot) return "Aktivierung beim nächsten Neustart";
+            if (!p.Supported)
+                return "Nicht unterstützt" + (string.IsNullOrEmpty(p.UnsupportedReason) ? "" : ": " + p.UnsupportedReason);
+            var reason = !string.IsNullOrEmpty(p.LastError) ? p.LastError : PbaMissingStep(p);
+            return "Nicht aktiv" + (string.IsNullOrEmpty(reason) ? "" : ": " + reason);
+        }
+
+        private static string PbaMissingStep(PbaStatus p)
+        {
+            if (!p.Installed) return "nicht installiert";
+            if (!p.BootEntryFirst) return "Booteintrag nicht an erster Stelle";
+            if (!p.ProtectorBound) return "TPM-Schutz nicht an PBA gebunden";
+            return null;
+        }
+
+        public static Color? PbaStateColor(Device d)
+        {
+            if (d == null || !d.PbaEnabled) return Theme.Neutral;
+            var p = PbaOf(d);
+            if (p == null) return Theme.Neutral;
+            if (p.IsActive && !p.AwaitingReboot) return Theme.Ok;
+            if (p.AwaitingReboot) return Theme.Info;
+            if (!p.Supported) return Theme.Error;
+            return Theme.Warn;
+        }
+
         public static bool IsNonCompliant(Device d)
         {
             if (d == null || d.EncryptionExempt || d.Encryption == null) return false;
@@ -222,6 +262,50 @@ namespace Bente24.ManagementConsole.Dialogs
                     OwnerUserName = current.OwnerUserName,
                     Notes = current.Notes,
                     EncryptionExempt = exempt
+                });
+            }
+            return true;
+        }
+
+        /// <summary>Schaltet die Bibi PBA (Pilot) für Geräte ein oder aus; Besitzer, Notizen und Ausnahme bleiben erhalten.</summary>
+        public static async Task<bool> SetPbaAsync(IWin32Window owner, IList<Device> devices, bool enable)
+        {
+            var targets = (devices ?? new List<Device>()).Where(d => d.PbaEnabled != enable).ToList();
+            if (targets.Count == 0) return false;
+            string msg;
+            if (enable)
+            {
+                msg = "Bibi PBA (Pilot) für " + Names(targets) + " aktivieren?\n\n" +
+                      "Voraussetzungen:\n" +
+                      "  • UEFI-Firmware, Secure Boot AUS (die PBA ist nicht von Microsoft signiert)\n" +
+                      "  • BitLocker auf dem Systemlaufwerk aktiv, Wiederherstellungsschlüssel gesichert\n" +
+                      "  • Der Besitzer des Geräts muss sich mindestens einmal im Self-Service-Portal angemeldet haben " +
+                      "(dabei wird sein PBA-Kennwort hinterlegt)\n\n" +
+                      "Was passiert:\n" +
+                      "  • Der Agent installiert die PBA auf der EFI-Systempartition und setzt sie an die erste Stelle der Bootreihenfolge.\n" +
+                      "  • BitLocker wird einmalig für einen Neustart angehalten; danach ist der TPM-Schutz an die PBA gebunden.\n" +
+                      "  • Ab dann meldet sich der Benutzer vor dem Windows-Start mit seinem Windows-Benutzernamen und Passwort an. " +
+                      "Die BitLocker-PIN entfällt.\n\n" +
+                      "Risiko: Bei Problemen (z.B. Secure Boot wieder eingeschaltet, geänderte Bootreihenfolge) erscheint der " +
+                      "BitLocker-Wiederherstellungsbildschirm. Der Schlüssel ist im Portal bzw. hier in der Konsole abrufbar.\n\n" +
+                      "Nur auf Testgeräten verwenden.";
+            }
+            else
+            {
+                msg = "Bibi PBA für " + Names(targets) + " deaktivieren?\n\n" +
+                      "Der Agent entfernt die PBA und den Booteintrag und bindet den TPM-Schutz wieder an das Standardprofil. " +
+                      "BitLocker wird dafür einmalig für einen Neustart angehalten.\n\n" +
+                      "Ist laut Richtlinie eine PIN erforderlich, muss der Benutzer anschließend im Portal wieder eine BitLocker-PIN festlegen.";
+            }
+            if (!Ui.Confirm(owner, msg, true)) return false;
+            foreach (var d in targets)
+            {
+                var current = await ConsoleSession.Api.GetDeviceAsync(d.Id) ?? d;
+                await ConsoleSession.Api.UpdateDeviceAsync(d.Id, new DeviceUpdateRequest
+                {
+                    OwnerUserName = current.OwnerUserName,
+                    Notes = current.Notes,
+                    PbaEnabled = enable
                 });
             }
             return true;
