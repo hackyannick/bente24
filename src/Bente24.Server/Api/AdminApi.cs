@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using Bente24.Server.Data;
 using Bente24.Server.Hosting;
 using Bente24.Server.Http;
+using Bente24.Server.Services;
 using Bente24.Shared.Contracts;
 using Bente24.Shared.Models;
 using Bente24.Shared.Util;
@@ -255,6 +256,12 @@ namespace Bente24.Server.Api
                     ApplyCompliance(d);
                     _db.AddAudit(ctx.UserName, d.EncryptionExempt ? "Gerät von Verschlüsselung ausgenommen" : "Ausnahme von Verschlüsselung aufgehoben", d.Hostname);
                 }
+                if (req.PbaEnabled.HasValue && req.PbaEnabled.Value != d.PbaEnabled)
+                {
+                    d.PbaEnabled = req.PbaEnabled.Value;
+                    _db.AddAudit(ctx.UserName, d.PbaEnabled ? "PBA aktiviert (Pilot)" : "PBA deaktiviert (Pilot)", d.Hostname);
+                }
+                ApplyCompliance(d); // Besitzer/Ausnahme/PBA beeinflussen die Bewertung
                 _db.Save(N.Devices);
                 _db.AddAudit(ctx.UserName, "Gerät geändert", d.Hostname, "Besitzer: " + (owner ?? "-"));
                 return DeviceView(d);
@@ -602,14 +609,25 @@ namespace Bente24.Server.Api
             var req = ctx.Body<UserUpsertRequest>();
             if (req.User == null) throw HttpError.BadRequest("Benutzerdaten fehlen.");
             var name = Required(req.User.UserName, "userName");
-            if (name.Length > 64 || name.Any(c => char.IsWhiteSpace(c) || c == '/' || c == '\\'))
+            bool directory = req.User.IsDirectoryUser;
+            if (directory) name = DirectoryAuth.ToSam(name).ToLowerInvariant();
+            if (name.Length == 0 || name.Length > 64 || name.Any(c => char.IsWhiteSpace(c) || c == '/' || c == '\\'))
                 throw HttpError.BadRequest("Ungültiger Benutzername (keine Leerzeichen oder Schrägstriche).");
-            ValidatePassword(req.Password);
-            var hash = PasswordHasher.Hash(req.Password);
+            string hash = null;
+            if (directory)
+            {
+                if (!string.IsNullOrEmpty(req.Password))
+                    throw HttpError.BadRequest("AD-Benutzer haben kein lokales Passwort – die Anmeldung erfolgt mit dem AD-Kennwort.");
+            }
+            else
+            {
+                ValidatePassword(req.Password);
+                hash = PasswordHasher.Hash(req.Password);
+            }
             lock (_db.Sync)
             {
                 if (_db.FindUser(name) != null) throw HttpError.BadRequest("Der Benutzer '" + name + "' existiert bereits.");
-                var u = new PortalUser { UserName = name, CreatedUtc = DateTime.UtcNow, PasswordHash = hash };
+                var u = new PortalUser { UserName = name, CreatedUtc = DateTime.UtcNow, PasswordHash = hash, IsDirectoryUser = directory };
                 ApplyUserFields(u, req.User);
                 _db.Users.Add(u);
                 _db.Save(N.Users);
@@ -622,6 +640,7 @@ namespace Bente24.Server.Api
         {
             var req = ctx.Body<UserUpsertRequest>();
             if (req.User == null) throw HttpError.BadRequest("Benutzerdaten fehlen.");
+            PortalUser result;
             string newHash = null;
             if (!string.IsNullOrEmpty(req.Password))
             {
@@ -632,6 +651,8 @@ namespace Bente24.Server.Api
             {
                 var u = _db.FindUser(ctx.Route("name"));
                 if (u == null) throw HttpError.NotFound("Benutzer nicht gefunden.");
+                if (u.IsDirectoryUser && newHash != null)
+                    throw HttpError.BadRequest("AD-Benutzer haben kein lokales Passwort.");
                 bool isSelf = string.Equals(u.UserName, ctx.User.UserName, StringComparison.OrdinalIgnoreCase);
                 if (isSelf && (req.User.Role != UserRole.Admin || !req.User.Enabled))
                     throw HttpError.BadRequest("Sie können sich nicht selbst die Administratorrechte entziehen oder sich deaktivieren.");
@@ -643,8 +664,11 @@ namespace Bente24.Server.Api
                 _db.Save(N.Users);
                 _db.AddAudit(ctx.UserName, "Benutzer geändert", u.UserName);
                 if (!u.Enabled || newHash != null) _sessions.RemoveUser(u.UserName, isSelf ? ctx.Token : null);
-                return StripUser(u);
+                RecomputeAllCompliance(); // Rolle/Aktiv-Status beeinflussen die PBA-Benutzerlisten
+                result = StripUser(u);
             }
+            if (newHash != null) CapturePbaCredential(result.UserName, req.Password);
+            return result;
         }
 
         private object DeleteUser(RequestContext ctx)
@@ -662,6 +686,8 @@ namespace Bente24.Server.Api
                     d.OwnerUserName = null;
                 _db.Save(N.Users, N.Devices);
                 _sessions.RemoveUser(u.UserName);
+                RemovePbaCredential(u.UserName);
+                RecomputeAllCompliance();
                 _db.AddAudit(ctx.UserName, "Benutzer gelöscht", u.UserName);
                 return new OkResponse();
             }
@@ -670,19 +696,28 @@ namespace Bente24.Server.Api
         private object SetUserPassword(RequestContext ctx)
         {
             var req = ctx.Body<SetPasswordRequest>();
+            lock (_db.Sync)
+            {
+                var existing = _db.FindUser(ctx.Route("name"));
+                if (existing != null && existing.IsDirectoryUser)
+                    throw HttpError.BadRequest("AD-Benutzer haben kein lokales Passwort – das Kennwort wird im Active Directory verwaltet.");
+            }
             ValidatePassword(req.NewPassword);
             var hash = PasswordHasher.Hash(req.NewPassword);
+            string userName;
             lock (_db.Sync)
             {
                 var u = _db.FindUser(ctx.Route("name"));
                 if (u == null) throw HttpError.NotFound("Benutzer nicht gefunden.");
+                userName = u.UserName;
                 u.PasswordHash = hash;
                 _db.Save(N.Users);
                 _db.AddAudit(ctx.UserName, "Passwort zurückgesetzt", u.UserName);
                 bool isSelf = string.Equals(u.UserName, ctx.User.UserName, StringComparison.OrdinalIgnoreCase);
                 _sessions.RemoveUser(u.UserName, isSelf ? ctx.Token : null);
-                return new OkResponse { Message = "Passwort gesetzt." };
             }
+            CapturePbaCredential(userName, req.NewPassword);
+            return new OkResponse { Message = "Passwort gesetzt." };
         }
 
         // ---------------- OS-Images / Deployments ----------------
@@ -820,11 +855,37 @@ namespace Bente24.Server.Api
                 s.Encryption.MinPinLength = Math.Max(4, Math.Min(20, s.Encryption.MinPinLength));
                 if (s.Encryption.Method != BitLockerEncryptionMethod.XtsAes128 && s.Encryption.Method != BitLockerEncryptionMethod.XtsAes256)
                     s.Encryption.Method = BitLockerEncryptionMethod.XtsAes256;
+                if (s.Encryption.PbaIterations < 10000 || s.Encryption.PbaIterations > 1000000)
+                    throw HttpError.BadRequest("PBA-Iterationen müssen zwischen 10.000 und 1.000.000 liegen.");
+                if (s.Encryption.PbaMaxFailedAttempts < 3 || s.Encryption.PbaMaxFailedAttempts > 20)
+                    throw HttpError.BadRequest("PBA-Fehlversuche bis zur Sperre müssen zwischen 3 und 20 liegen.");
+                s.Encryption.PbaOrganization = (s.Encryption.PbaOrganization ?? string.Empty).Trim();
+                s.Encryption.PbaMessage = (s.Encryption.PbaMessage ?? string.Empty).Trim();
+
+                if (s.Directory == null) s.Directory = old.Directory ?? new DirectorySettings();
+                var dir = s.Directory;
+                dir.Server = Trim(dir.Server);
+                dir.DomainDns = Trim(dir.DomainDns);
+                dir.DomainNetbios = Trim(dir.DomainNetbios);
+                dir.BaseDn = Trim(dir.BaseDn);
+                dir.UserGroupDn = Trim(dir.UserGroupDn);
+                dir.AdminGroupDn = Trim(dir.AdminGroupDn);
+                if (dir.Port == 0) dir.Port = dir.UseSsl ? 636 : 389;
+                if (dir.Port < 1 || dir.Port > 65535) throw HttpError.BadRequest("Ungültiger LDAP-Port (1–65535).");
+                if (dir.Enabled)
+                {
+                    if (string.IsNullOrEmpty(dir.Server)) throw HttpError.BadRequest("Für die AD-Anmeldung ist ein Domänencontroller (Server) erforderlich.");
+                    if (string.IsNullOrEmpty(dir.DomainDns)) throw HttpError.BadRequest("Für die AD-Anmeldung ist der DNS-Name der Domäne erforderlich.");
+                }
+                var oldDir = Json.Serialize(old.Directory ?? new DirectorySettings());
                 var oldEnc = Json.Serialize(old.Encryption);
                 s.ModifiedUtc = DateTime.UtcNow;
                 _db.Settings = s;
                 _db.Save(N.Settings);
                 _db.AddAudit(ctx.UserName, "Einstellungen geändert", "Server");
+                if (oldDir != Json.Serialize(s.Directory))
+                    _db.AddAudit(ctx.UserName, "AD-Anbindung geändert", "Server",
+                        s.Directory.Enabled ? "aktiv: " + s.Directory.Server + ":" + s.Directory.Port + (s.Directory.UseSsl ? " (LDAPS)" : "") : "inaktiv");
                 if (oldEnc != Json.Serialize(s.Encryption))
                 {
                     _db.AddAudit(ctx.UserName, "Verschlüsselungsrichtlinie geändert", "Bibi Endpoint Protection",
@@ -835,6 +896,11 @@ namespace Bente24.Server.Api
             }
             _pxe.Apply(copy);
             return copy;
+        }
+    
+        private static string Trim(string v)
+        {
+            return string.IsNullOrWhiteSpace(v) ? null : v.Trim();
         }
     }
 }

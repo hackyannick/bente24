@@ -371,6 +371,10 @@ input[type="range"] { padding: 0; accent-color: var(--primary); background: tran
 .enc-pin { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
   border-top: 1px solid var(--border); padding-top: .8rem; font-size: .88rem; }
 .enc-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.enc-pba { border-top: 1px solid var(--border); padding-top: .8rem; font-size: .88rem; display: flex; flex-direction: column; gap: .55rem; }
+.enc-pba-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.enc-pba .hint { margin: 0; }
+.enc-pba code { font-family: Consolas, Menlo, monospace; }
 .enc-footnote { max-width: 760px; }
 .notice {
   border-radius: var(--radius-sm); padding: .55rem .75rem; font-size: .84rem; line-height: 1.45;

@@ -208,6 +208,8 @@
       $("user-avatar").textContent = initials(name);
       $("user-avatar").style.background = hashColor(name);
       document.querySelectorAll("[data-admin-only]").forEach(function (el) { el.hidden = me.role !== "Admin"; });
+      // AD-Benutzer ändern ihr Passwort in Windows, nicht im Portal
+      $("btn-password").hidden = !!me.isDirectoryUser;
       var wanted = (location.hash || "").replace("#", "");
       switchTab(document.querySelector('[data-tab="' + wanted + '"]:not([hidden])') ? wanted : "catalog");
       startTimers();
@@ -742,7 +744,8 @@
     RecoveryKeyNotEscrowed: ["Schlüssel nicht gesichert", "warning"],
     TpmNotReady: ["TPM nicht bereit", "danger"],
     NotSupported: ["Nicht unterstützt", ""],
-    Error: ["Fehler", "danger"]
+    Error: ["Fehler", "danger"],
+    PbaNotActive: ["PBA nicht aktiv", "warning"]
   };
   var CONVERSION = {
     FullyEncrypted: "Verschlüsselt",
@@ -783,7 +786,7 @@
     if (c === "Compliant") return "ok";
     if (c === "InProgress") return "busy";
     if (c === "NotEncrypted" || c === "TpmNotReady" || c === "Error") return "bad";
-    if (c === "PinMissing" || c === "ProtectionSuspended" || c === "RecoveryKeyNotEscrowed") return "warn";
+    if (c === "PinMissing" || c === "ProtectionSuspended" || c === "RecoveryKeyNotEscrowed" || c === "PbaNotActive") return "warn";
     return "";
   }
 
@@ -825,7 +828,7 @@
       else if (d.pinRequired) pinState = '<span class="badge badge-warning">PIN fehlt</span>';
       else pinState = '<span class="badge">Keine PIN</span>';
 
-      var canPin = st && st.bitLockerAvailable && st.tpmReady && (d.policyEnabled || vols.some(function (v) {
+      var canPin = !d.pbaEnabled && st && st.bitLockerAvailable && st.tpmReady && (d.policyEnabled || vols.some(function (v) {
         return v.kind === "OperatingSystem" && v.conversionStatus !== "FullyDecrypted" && v.conversionStatus !== "Unknown" &&
           (v.keyProtectors || []).some(function (k) { return /^Tpm/i.test(k); });
       }));
@@ -840,12 +843,36 @@
         (vols.length ? '<div class="enc-volumes">' + vols.map(volumeHtml).join("") + "</div>" : "") +
         '<dl class="kv"><dt>TPM</dt><dd>' + esc(tpm) + "</dd>" +
         (d.exempt ? "<dt>Richtlinie</dt><dd>Gerät ist ausgenommen</dd>" : "") + "</dl>" +
+        (d.pbaEnabled ? pbaHtml(d, st) :
         '<div class="enc-pin"><div><strong>Pre-Boot-PIN</strong> ' + pinState + "</div>" +
         '<div class="enc-actions">' +
         (canPin ? '<button class="btn btn-sm btn-primary" data-enc-pin="' + esc(d.deviceId) + '">' + (d.pinSet ? "PIN ändern" : "PIN festlegen") + "</button>" : "") +
         (hasKey ? '<button class="btn btn-sm" data-enc-key="' + esc(d.deviceId) + '">Wiederherstellungsschlüssel</button>' : "") +
-        "</div></div></article>";
+        "</div></div>") + "</article>";
     }).join("");
+  }
+
+  // Bibi PBA: eigene Anmeldung vor dem Windows-Start (ersetzt die PIN)
+  function pbaHtml(d, st) {
+    var pba = st && st.pba;
+    var state;
+    if (d.pbaActive) state = '<span class="badge badge-success">Aktiv</span>';
+    else if (pba && pba.awaitingReboot) state = '<span class="badge badge-info">Aktiv nach dem nächsten Neustart</span>';
+    else state = '<span class="badge badge-warning">Nicht aktiv</span>';
+    var hasKey = st && (st.volumes || []).some(function (v) { return (v.recoveryProtectorIds || []).length > 0; });
+    var reason = "";
+    if (!d.pbaActive && !(pba && pba.awaitingReboot)) {
+      reason = (pba && (pba.lastError || pba.unsupportedReason)) || (st && st.compliance === "PbaNotActive" ? "" : "Wird vom Agent eingerichtet.");
+    }
+    return '<div class="enc-pba">' +
+      '<div class="enc-pba-head"><strong>Anmeldung vor dem Start: Bibi PBA</strong> ' + state + "</div>" +
+      (reason ? '<p class="enc-msg muted">' + esc(reason) + "</p>" : "") +
+      '<dl class="kv"><dt>Ihr PBA-Anmeldename</dt><dd><code>' + esc(d.pbaUserName || "") + "</code></dd>" +
+      "<dt>Passwortstand</dt><dd>" + (d.pbaCredentialUtc ? esc(fmtDate(d.pbaCredentialUtc)) : "noch keiner – bitte einmal neu anmelden") + "</dd></dl>" +
+      '<p class="hint">Vor dem Windows-Start melden Sie sich mit Ihrem Windows-Benutzernamen und Passwort an (deutsches Tastaturlayout). ' +
+      "Nach einer Passwortänderung im AD melden Sie sich bitte einmal hier im Portal an, damit die Anmeldung vor dem Start Ihr neues Passwort kennt.</p>" +
+      (hasKey ? '<div class="enc-actions"><button class="btn btn-sm" data-enc-key="' + esc(d.deviceId) + '">Wiederherstellungsschlüssel</button></div>' : "") +
+      "</div>";
   }
 
   function encDevice(id) {
@@ -963,6 +990,13 @@
   }
 
   api("GET", "/api/portal/info").then(applyInfo).catch(function () { });
+  api("GET", "/api/portal/loginhint").then(function (h) {
+    if (!h || !h.directoryEnabled) return;
+    var hint = $("login-hint");
+    hint.textContent = "Anmeldung mit Ihrem Windows-/AD-Konto" + (h.domain ? " (Domäne " + h.domain + ")" : "") + ".";
+    hint.hidden = false;
+    $("login-user").placeholder = h.domain ? "benutzername oder " + h.domain + "\\benutzername" : "benutzername";
+  }).catch(function () { });
   $("login-user").value = storageGet("b24.lastUser") || "";
   state.token = storageGet("b24.token");
   if (state.token) {
