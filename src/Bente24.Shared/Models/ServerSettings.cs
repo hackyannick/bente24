@@ -37,6 +37,9 @@ namespace Bente24.Shared.Models
         public string DefaultLocalAdminPassword { get; set; }
         public string DefaultOrganization { get; set; } = "Homelab";
 
+        // Bibi Endpoint Protection – Festplattenverschlüsselung
+        public EncryptionPolicy Encryption { get; set; } = new EncryptionPolicy();
+
         public DateTime ModifiedUtc { get; set; }
     }
 }

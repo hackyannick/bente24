@@ -261,6 +261,23 @@ namespace Bente24.Shared.Api
 
         public Task<PxeStatus> GetPxeStatusAsync() { return GetAsync<PxeStatus>("api/pxe/status"); }
 
+        // ---------------- Verschlüsselung (Bibi Endpoint Protection) ----------------
+        /// <summary>Gesicherte Wiederherstellungsschlüssel eines Geräts. includeSecrets=true liefert die Kennwörter (wird protokolliert).</summary>
+        public Task<List<RecoveryKeyInfo>> GetRecoveryKeysAsync(string deviceId, bool includeSecrets = false)
+        {
+            return GetAsync<List<RecoveryKeyInfo>>("api/devices/" + Esc(deviceId) + "/recoverykeys?includeSecrets=" + (includeSecrets ? "true" : "false"));
+        }
+
+        /// <summary>Sucht Schlüssel per Key-ID (vollständig oder die ersten 8 Zeichen) – liefert die Kennwörter (wird protokolliert).</summary>
+        public Task<List<RecoveryKeyInfo>> SearchRecoveryKeysAsync(string keyId, string reason)
+        {
+            return GetAsync<List<RecoveryKeyInfo>>("api/recoverykeys/search?keyId=" + Esc(keyId) + "&reason=" + Esc(reason));
+        }
+
+        public Task<OkResponse> RotateRecoveryKeyAsync(string deviceId) { return PostAsync<OkResponse>("api/devices/" + Esc(deviceId) + "/encryption/rotate"); }
+        /// <summary>BitLocker auf dem Systemlaufwerk für einen Neustart anhalten (z.B. für BIOS-Updates).</summary>
+        public Task<OkResponse> SuspendEncryptionAsync(string deviceId) { return PostAsync<OkResponse>("api/devices/" + Esc(deviceId) + "/encryption/suspend"); }
+
         // ---------------- Einstellungen ----------------
         public Task<ServerSettings> GetSettingsAsync() { return GetAsync<ServerSettings>("api/settings"); }
         public Task<ServerSettings> UpdateSettingsAsync(ServerSettings s) { return PutAsync<ServerSettings>("api/settings", s); }
@@ -274,6 +291,9 @@ namespace Bente24.Shared.Api
         public Task<List<TempAdminGrant>> GetMyAdminGrantsAsync() { return GetAsync<List<TempAdminGrant>>("api/portal/admingrants"); }
         public Task<TempAdminGrant> RequestTempAdminAsync(TempAdminRequest req) { return PostAsync<TempAdminGrant>("api/portal/admingrants", req); }
         public Task<TempAdminGrant> EndMyAdminGrantAsync(string id) { return PostAsync<TempAdminGrant>("api/portal/admingrants/" + Esc(id) + "/end"); }
+        public Task<List<PortalEncryptionDevice>> GetMyEncryptionAsync() { return GetAsync<List<PortalEncryptionDevice>>("api/portal/encryption"); }
+        public Task<OkResponse> SetMyPinAsync(SetPinRequest req) { return PostAsync<OkResponse>("api/portal/encryption/pin", req); }
+        public Task<RecoveryKeyInfo> GetMyRecoveryKeyAsync(RecoveryKeyRequest req) { return PostAsync<RecoveryKeyInfo>("api/portal/encryption/recoverykey", req); }
     }
 
     /// <summary>Client für den Agent.</summary>
@@ -314,6 +334,22 @@ namespace Bente24.Shared.Api
         public Task<OkResponse> ReportGrantStatusAsync(string grantId, AgentGrantStatusRequest req, CancellationToken ct = default(CancellationToken))
         {
             return PostAsync<OkResponse>("api/agent/admingrants/" + Esc(grantId) + "/status", req, ct);
+        }
+
+        public Task<OkResponse> ReportEncryptionStatusAsync(DeviceEncryptionStatus status, CancellationToken ct = default(CancellationToken))
+        {
+            return PostAsync<OkResponse>("api/agent/encryption/status", status, ct);
+        }
+
+        /// <summary>Sichert Wiederherstellungsschlüssel. Erst nach erfolgreicher Antwort darf der Agent verschlüsseln bzw. alte Schlüssel löschen.</summary>
+        public Task<OkResponse> EscrowRecoveryKeysAsync(AgentRecoveryKeyEscrowRequest req, CancellationToken ct = default(CancellationToken))
+        {
+            return PostAsync<OkResponse>("api/agent/encryption/escrow", req, ct);
+        }
+
+        public Task<OkResponse> AckEncryptionCommandAsync(AgentEncryptionAckRequest req, CancellationToken ct = default(CancellationToken))
+        {
+            return PostAsync<OkResponse>("api/agent/encryption/ack", req, ct);
         }
 
         /// <summary>Lädt eine Datei (z.B. AgentJob.DownloadPath) in eine lokale Datei herunter.</summary>

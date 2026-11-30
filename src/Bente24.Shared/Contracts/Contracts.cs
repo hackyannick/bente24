@@ -115,6 +115,10 @@ namespace Bente24.Shared.Contracts
         public int TempAdminActive { get; set; }
         public int TempAdminRequested { get; set; }
         public int DeploymentsPending { get; set; }
+        /// <summary>Geräte mit Compliance = Compliant.</summary>
+        public int DevicesEncrypted { get; set; }
+        /// <summary>Geräte, die die Verschlüsselungsrichtlinie (noch) nicht erfüllen (ohne NotApplicable/InProgress).</summary>
+        public int EncryptionNonCompliant { get; set; }
         public string ServerVersion { get; set; }
         public DateTime ServerTimeUtc { get; set; }
     }
@@ -130,6 +134,8 @@ namespace Bente24.Shared.Contracts
     {
         public string OwnerUserName { get; set; }
         public string Notes { get; set; }
+        /// <summary>null = unverändert lassen.</summary>
+        public bool? EncryptionExempt { get; set; }
     }
 
     public class PxeStatus
@@ -198,6 +204,8 @@ namespace Bente24.Shared.Contracts
         public List<AgentAdminGrant> AdminGrants { get; set; } = new List<AgentAdminGrant>();
         /// <summary>Server bittet um ein frisches Inventar.</summary>
         public bool InventoryRequested { get; set; }
+        /// <summary>Verschlüsselungsrichtlinie und offene Befehle (immer gesetzt).</summary>
+        public AgentEncryptionInstructions Encryption { get; set; }
     }
 
     public class AgentJob
@@ -230,5 +238,83 @@ namespace Bente24.Shared.Contracts
     {
         public AgentGrantState State { get; set; }
         public string Message { get; set; }
+    }
+
+    // ------------------------------------------------------------------
+    // Bibi Endpoint Protection – Festplattenverschlüsselung
+    // ------------------------------------------------------------------
+
+    /// <summary>Teil der Heartbeat-Antwort.</summary>
+    public class AgentEncryptionInstructions
+    {
+        public EncryptionPolicy Policy { get; set; }
+        /// <summary>Gerät ist ausgenommen: Agent erzwingt nichts (entschlüsselt aber auch nichts).</summary>
+        public bool Exempt { get; set; }
+        /// <summary>Neue Pre-Boot-PIN (wird so lange mitgeschickt, bis der Agent sie quittiert).</summary>
+        public AgentPinChange PinChange { get; set; }
+        /// <summary>Gesetzt = Wiederherstellungsschlüssel des Systemlaufwerks ersetzen; Wert = RequestId für die Quittung.</summary>
+        public string RotateRecoveryKeyRequestId { get; set; }
+        /// <summary>Gesetzt = BitLocker für einen Neustart anhalten; Wert = RequestId für die Quittung.</summary>
+        public string SuspendRequestId { get; set; }
+    }
+
+    public class AgentPinChange
+    {
+        public string RequestId { get; set; }
+        public string Pin { get; set; }
+    }
+
+    public class AgentRecoveryKey
+    {
+        public string MountPoint { get; set; }
+        public string VolumeId { get; set; }
+        /// <summary>Key-Protector-ID {GUID}.</summary>
+        public string KeyId { get; set; }
+        public string RecoveryPassword { get; set; }
+    }
+
+    /// <summary>Sicherung von Wiederherstellungsschlüsseln. Der Server antwortet erst nach dauerhafter Speicherung mit 200.</summary>
+    public class AgentRecoveryKeyEscrowRequest
+    {
+        public List<AgentRecoveryKey> Keys { get; set; } = new List<AgentRecoveryKey>();
+    }
+
+    public class AgentEncryptionAckRequest
+    {
+        public string RequestId { get; set; }
+        public EncryptionCommandKind Kind { get; set; }
+        public bool Success { get; set; }
+        public string Message { get; set; }
+    }
+
+    /// <summary>Portal: Verschlüsselungsübersicht für ein eigenes Gerät.</summary>
+    public class PortalEncryptionDevice
+    {
+        public string DeviceId { get; set; }
+        public string DeviceName { get; set; }
+        public bool IsOnline { get; set; }
+        public DeviceEncryptionStatus Status { get; set; }
+        public bool Exempt { get; set; }
+        public bool PolicyEnabled { get; set; }
+        public bool PinRequired { get; set; }
+        /// <summary>Systemlaufwerk ist bereits mit TPM+PIN geschützt.</summary>
+        public bool PinSet { get; set; }
+        public bool PinChangePending { get; set; }
+        public int MinPinLength { get; set; }
+        public bool AllowEnhancedPin { get; set; }
+    }
+
+    public class SetPinRequest
+    {
+        public string DeviceId { get; set; }
+        public string Pin { get; set; }
+    }
+
+    public class RecoveryKeyRequest
+    {
+        public string DeviceId { get; set; }
+        /// <summary>Optional: Schlüssel-ID bzw. deren Anfang (8 Zeichen) vom Wiederherstellungsbildschirm.</summary>
+        public string KeyId { get; set; }
+        public string Reason { get; set; }
     }
 }
