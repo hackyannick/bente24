@@ -288,6 +288,30 @@ namespace Bente24.Agent.Encryption
             return NormalizeId(o["VolumeKeyProtectorID"] as string);
         }
 
+        /// <summary>TPM-Schutz mit explizitem PCR-Profil (z.B. Bibi PBA: 0,2,4,8,11).</summary>
+        public string AddTpm(byte[] platformValidationProfile, string friendlyName)
+        {
+            if (platformValidationProfile == null || platformValidationProfile.Length == 0) return AddTpm();
+            var o = Invoke("ProtectKeyWithTPM", Arg("FriendlyName", friendlyName ?? "Bente24 TPM"),
+                Arg("PlatformValidationProfile", platformValidationProfile));
+            return NormalizeId(o["VolumeKeyProtectorID"] as string);
+        }
+
+        /// <summary>PCR-Profil einer TPM-basierten Schutzvorrichtung (null, wenn nicht ermittelbar).</summary>
+        public byte[] GetPlatformValidationProfile(string protectorId)
+        {
+            var o = Invoke("GetKeyProtectorPlatformValidationProfile", Arg("VolumeKeyProtectorID", protectorId));
+            var v = GetOptional(o, "PlatformValidationProfile");
+            if (v == null) return null;
+            var bytes = v as byte[];
+            if (bytes != null) return bytes;
+            var arr = v as Array;
+            if (arr == null) return null;
+            var result = new byte[arr.Length];
+            for (int i = 0; i < arr.Length; i++) result[i] = Convert.ToByte(arr.GetValue(i), CultureInfo.InvariantCulture);
+            return result;
+        }
+
         /// <summary>Pre-Boot-Authentifizierung: TPM + PIN.</summary>
         public string AddTpmAndPin(string pin)
         {

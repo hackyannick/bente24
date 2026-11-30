@@ -51,6 +51,7 @@ namespace Bente24.Server.Api
             MapAgentRoutes();
             MapPxeRoutes();
             MapEncryptionRoutes();
+            MapPbaRoutes();
 
             _web = new WebServer(_router, Authenticate, ServeStatic);
             _web.Start(_config.HttpPrefixes, _config.HttpPort);

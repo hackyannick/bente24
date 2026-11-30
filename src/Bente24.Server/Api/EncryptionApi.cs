@@ -232,6 +232,8 @@ namespace Bente24.Server.Api
                 instr.RotateRecoveryKeyRequestId = state.RotateRequestId;
                 instr.SuspendRequestId = state.SuspendRequestId;
             }
+            string pbaReason;
+            instr.Pba = BuildPbaConfig(device, EncryptionPolicyOrDefault(), out pbaReason);
             return instr;
         }
 
@@ -361,6 +363,7 @@ namespace Bente24.Server.Api
             lock (_db.Sync)
             {
                 var policy = EncryptionPolicyOrDefault();
+                var me = _db.FindUser(ctx.User.UserName);
                 return VisibleDevices(ctx).OrderBy(d => d.Hostname).Select(d =>
                 {
                     SyncPinPending(d);
@@ -372,11 +375,15 @@ namespace Bente24.Server.Api
                         Status = d.Encryption != null ? Json.Clone(d.Encryption) : null,
                         Exempt = d.EncryptionExempt,
                         PolicyEnabled = policy.Enabled,
-                        PinRequired = policy.Enabled && policy.RequirePin && !d.EncryptionExempt,
+                        PinRequired = policy.Enabled && policy.RequirePin && !d.EncryptionExempt && !d.PbaEnabled,
                         PinSet = HasPinProtector(OsVolume(d.Encryption)),
                         PinChangePending = d.Encryption != null && d.Encryption.PinChangePending,
                         MinPinLength = policy.MinPinLength,
-                        AllowEnhancedPin = policy.AllowEnhancedPin
+                        AllowEnhancedPin = policy.AllowEnhancedPin,
+                        PbaEnabled = d.PbaEnabled,
+                        PbaActive = IsPbaActive(d, policy),
+                        PbaUserName = PbaUsersFile.NormalizeUserName(ctx.User.UserName),
+                        PbaCredentialUtc = me != null ? me.PbaCredentialUtc : null
                     };
                 }).ToList();
             }
@@ -389,6 +396,8 @@ namespace Bente24.Server.Api
             {
                 var device = GetOwnDevice(ctx, Required(req.DeviceId, "deviceId"));
                 var policy = EncryptionPolicyOrDefault();
+                if (device.PbaEnabled)
+                    throw HttpError.BadRequest("Für dieses Gerät ist die Anmeldung vor dem Start (Bibi PBA) freigeschaltet – eine BitLocker-PIN wird nicht verwendet.");
                 var st = device.Encryption;
                 if (st == null || !st.BitLockerAvailable)
                     throw HttpError.BadRequest("BitLocker ist auf diesem Gerät nicht verfügbar (oder der Agent hat noch keinen Status gemeldet).");
@@ -553,6 +562,12 @@ namespace Bente24.Server.Api
                     : "Systemlaufwerk ist nicht vollständig verschlüsselt (" + os.ConversionStatus + ").";
                 return EncryptionCompliance.NotEncrypted;
             }
+            bool pbaMode = d.PbaEnabled;
+            if (pbaMode && st.Pba != null && st.Pba.AwaitingReboot)
+            {
+                message = "PBA wird beim nächsten Neustart aktiviert.";
+                return EncryptionCompliance.InProgress;
+            }
             if (!os.ProtectionOn)
             {
                 message = "BitLocker ist auf dem Systemlaufwerk angehalten (Schutz aus).";
@@ -581,7 +596,18 @@ namespace Bente24.Server.Api
                 }
             }
 
-            if (policy.RequirePin && !HasPinProtector(os))
+            if (pbaMode)
+            {
+                // Bibi PBA ersetzt die BitLocker-PIN
+                string pbaMessage;
+                var pba = EvaluatePbaCompliance(d, policy, out pbaMessage);
+                if (pba.HasValue)
+                {
+                    message = pbaMessage;
+                    return pba.Value;
+                }
+            }
+            else if (policy.RequirePin && !HasPinProtector(os))
             {
                 message = st.PinChangePending
                     ? "Pre-Boot-PIN wurde festgelegt und wartet auf den Agent."
@@ -607,7 +633,7 @@ namespace Bente24.Server.Api
             }
 
             message = "Verschlüsselt und geschützt (" + FormatMethod(os.EncryptionMethod) +
-                      (HasPinProtector(os) ? ", TPM+PIN" : ", TPM") + ").";
+                      (pbaMode ? ", TPM + Bibi PBA" : HasPinProtector(os) ? ", TPM+PIN" : ", TPM") + ").";
             return EncryptionCompliance.Compliant;
         }
 
@@ -641,7 +667,8 @@ namespace Bente24.Server.Api
         {
             return c == EncryptionCompliance.PinMissing || c == EncryptionCompliance.NotEncrypted ||
                    c == EncryptionCompliance.ProtectionSuspended || c == EncryptionCompliance.RecoveryKeyNotEscrowed ||
-                   c == EncryptionCompliance.TpmNotReady || c == EncryptionCompliance.Error;
+                   c == EncryptionCompliance.TpmNotReady || c == EncryptionCompliance.Error ||
+                   c == EncryptionCompliance.PbaNotActive;
         }
 
         // ==================================================================

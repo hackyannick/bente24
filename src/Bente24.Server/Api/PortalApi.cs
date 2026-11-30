@@ -109,46 +109,11 @@ namespace Bente24.Server.Api
             return device;
         }
 
-        private object Login(RequestContext ctx)
-        {
-            var req = ctx.Body<LoginRequest>();
-            if (string.IsNullOrWhiteSpace(req.UserName) || string.IsNullOrEmpty(req.Password))
-                throw HttpError.BadRequest("Benutzername und Passwort angeben.");
-
-            PortalUser user;
-            string hash;
-            lock (_db.Sync)
-            {
-                user = _db.FindUser(req.UserName.Trim());
-                hash = user != null ? user.PasswordHash : null;
-            }
-            // Verifikation außerhalb des Locks (PBKDF2 ist absichtlich langsam)
-            bool ok = user != null && user.Enabled && PasswordHasher.Verify(req.Password, hash);
-            if (!ok)
-            {
-                System.Threading.Thread.Sleep(400);
-                lock (_db.Sync) _db.AddAudit(req.UserName, "Anmeldung fehlgeschlagen", "Portal", ctx.Request.RemoteEndPoint != null ? ctx.Request.RemoteEndPoint.Address.ToString() : null);
-                throw HttpError.Unauthorized("Benutzername oder Passwort falsch.");
-            }
-            lock (_db.Sync)
-            {
-                user.LastLoginUtc = DateTime.UtcNow;
-                _db.Save(N.Users);
-            }
-            var session = _sessions.Create(user);
-            return new LoginResponse
-            {
-                Token = session.Token,
-                UserName = user.UserName,
-                DisplayName = user.DisplayName,
-                Role = user.Role,
-                ExpiresUtc = session.ExpiresUtc
-            };
-        }
-
         private object ChangePassword(RequestContext ctx)
         {
             var req = ctx.Body<ChangePasswordRequest>();
+            if (ctx.User.IsDirectoryUser)
+                throw HttpError.BadRequest("Ihr Konto wird über das Active Directory verwaltet – bitte das Passwort in Windows ändern (Strg+Alt+Entf).");
             ValidatePassword(req.NewPassword);
             lock (_db.Sync)
             {
@@ -160,6 +125,7 @@ namespace Bente24.Server.Api
                 _db.AddAudit(ctx.UserName, "Passwort geändert", user.UserName);
             }
             _sessions.RemoveUser(ctx.User.UserName, ctx.Token);
+            CapturePbaCredential(ctx.User.UserName, req.NewPassword);
             return new OkResponse { Message = "Passwort geändert." };
         }
 

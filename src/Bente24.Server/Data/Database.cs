@@ -37,6 +37,8 @@ namespace Bente24.Server.Data
         public List<RecoveryKeyRecord> RecoveryKeys = new List<RecoveryKeyRecord>();
         /// <summary>DeviceId → offene Verschlüsselungsbefehle (PIN, Rotation, Anhalten).</summary>
         public Dictionary<string, EncryptionCommandState> EncryptionCommands = new Dictionary<string, EncryptionCommandState>();
+        /// <summary>Benutzername (klein) → PBA-Kennwort-Verifier (PBKDF2, beim Login erzeugt).</summary>
+        public Dictionary<string, AgentPbaUser> PbaCredentials = new Dictionary<string, AgentPbaUser>(StringComparer.OrdinalIgnoreCase);
 
         public static class Names
         {
@@ -53,6 +55,7 @@ namespace Bente24.Server.Data
             public const string Flags = "flags";
             public const string RecoveryKeys = "recoverykeys";
             public const string EncryptionCommands = "encryptioncommands";
+            public const string PbaCredentials = "pbacredentials";
         }
 
         public Database(string dbDirectory)
@@ -78,6 +81,7 @@ namespace Bente24.Server.Data
                 InventoryRequested = new HashSet<string>(Read(Names.Flags, new List<string>()));
                 RecoveryKeys = Read(Names.RecoveryKeys, RecoveryKeys);
                 EncryptionCommands = Read(Names.EncryptionCommands, EncryptionCommands);
+                PbaCredentials = new Dictionary<string, AgentPbaUser>(Read(Names.PbaCredentials, PbaCredentials), StringComparer.OrdinalIgnoreCase);
             }
         }
 
@@ -119,6 +123,7 @@ namespace Bente24.Server.Data
                     case Names.Flags: data = InventoryRequested.ToList(); break;
                     case Names.RecoveryKeys: data = RecoveryKeys; break;
                     case Names.EncryptionCommands: data = EncryptionCommands; break;
+                    case Names.PbaCredentials: data = PbaCredentials; break;
                     default: throw new ArgumentException("Unbekannte Collection " + name);
                 }
                 WriteAtomic(PathOf(name), Json.Serialize(data, true));
@@ -131,7 +136,7 @@ namespace Bente24.Server.Data
             {
                 Save(Names.Devices, Names.Packages, Names.Jobs, Names.AdminGrants, Names.Users, Names.OsImages,
                     Names.Deployments, Names.Settings, Names.AgentCredentials, Names.Audit, Names.Flags,
-                    Names.RecoveryKeys, Names.EncryptionCommands);
+                    Names.RecoveryKeys, Names.EncryptionCommands, Names.PbaCredentials);
             }
         }
 
