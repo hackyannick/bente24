@@ -51,7 +51,9 @@ namespace Bente24.Shared.Models
         TpmNotReady = 8,
         /// <summary>BitLocker nicht verfügbar (z.B. Windows Home).</summary>
         NotSupported = 9,
-        Error = 10
+        Error = 10,
+        /// <summary>Bibi PBA ist für das Gerät freigeschaltet, aber (noch) nicht vollständig aktiv.</summary>
+        PbaNotActive = 11
     }
 
     public enum EncryptionCommandKind
@@ -79,6 +81,18 @@ namespace Bente24.Shared.Models
         public bool EncryptFixedDataDrives { get; set; } = true;
         /// <summary>Wiederherstellungsschlüssel nach Anzeige/Abruf automatisch durch einen neuen ersetzen.</summary>
         public bool RotateRecoveryKeyAfterUse { get; set; } = true;
+
+        // ---- Bibi PBA (nur für Geräte mit Device.PbaEnabled) ----
+        /// <summary>PBKDF2-Iterationen für PBA-Kennwort-Verifier.</summary>
+        public int PbaIterations { get; set; } = PbaHash.DefaultIterations;
+        /// <summary>Administratoren (mit PBA-Verifier) dürfen sich an jeder PBA anmelden (Notfallzugang).</summary>
+        public bool PbaIncludeAdmins { get; set; } = true;
+        /// <summary>Organisationsname auf dem PBA-Anmeldebildschirm.</summary>
+        public string PbaOrganization { get; set; } = "Bibi Endpoint Protection";
+        /// <summary>Hinweistext auf dem PBA-Anmeldebildschirm.</summary>
+        public string PbaMessage { get; set; } = "Bitte mit Ihrem Windows-Benutzernamen und Passwort anmelden.";
+        /// <summary>Fehlversuche bis zur Sperrzeit.</summary>
+        public int PbaMaxFailedAttempts { get; set; } = 5;
     }
 
     /// <summary>Vom Agent gemeldeter BitLocker-Zustand (+ serverseitige Bewertung).</summary>
@@ -99,6 +113,9 @@ namespace Bente24.Shared.Models
         public string ComplianceMessage { get; set; }
         /// <summary>Eine neue PIN wurde im Portal gesetzt und wartet auf den Agent.</summary>
         public bool PinChangePending { get; set; }
+
+        /// <summary>Zustand der Bibi PBA (null, wenn der Agent nichts meldet).</summary>
+        public PbaStatus Pba { get; set; }
     }
 
     public class VolumeEncryptionInfo

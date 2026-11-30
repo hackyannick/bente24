@@ -281,6 +281,8 @@ namespace Bente24.Shared.Api
         // ---------------- Einstellungen ----------------
         public Task<ServerSettings> GetSettingsAsync() { return GetAsync<ServerSettings>("api/settings"); }
         public Task<ServerSettings> UpdateSettingsAsync(ServerSettings s) { return PutAsync<ServerSettings>("api/settings", s); }
+        /// <summary>Testet die (gespeicherte) AD-Anbindung mit einem Benutzerkonto, ohne sich anzumelden.</summary>
+        public Task<DirectoryTestResponse> TestDirectoryAsync(DirectoryTestRequest req) { return PostAsync<DirectoryTestResponse>("api/settings/directory/test", req); }
 
         // ---------------- Portal-Endpunkte (für Vollständigkeit) ----------------
         public Task<PortalInfo> GetPortalInfoAsync() { return GetAsync<PortalInfo>("api/portal/info"); }

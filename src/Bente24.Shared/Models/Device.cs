@@ -32,6 +32,8 @@ namespace Bente24.Shared.Models
         public DeviceEncryptionStatus Encryption { get; set; }
         /// <summary>Gerät von der Verschlüsselungsrichtlinie ausnehmen.</summary>
         public bool EncryptionExempt { get; set; }
+        /// <summary>Pilot: eigene grafische Pre-Boot-Authentifizierung (Bibi PBA) statt BitLocker-PIN.</summary>
+        public bool PbaEnabled { get; set; }
 
         /// <summary>Vom Server berechnet (LastSeen innerhalb von 3 Poll-Intervallen).</summary>
         public bool IsOnline { get; set; }

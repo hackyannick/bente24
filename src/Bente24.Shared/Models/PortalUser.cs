@@ -21,6 +21,11 @@ namespace Bente24.Shared.Models
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string PasswordHash { get; set; }
 
+        /// <summary>Benutzer stammt aus dem AD (Anmeldung per LDAP, kein lokales Passwort).</summary>
+        public bool IsDirectoryUser { get; set; }
+        /// <summary>Zeitpunkt, zu dem der PBA-Kennwort-Verifier zuletzt (beim Login) aktualisiert wurde.</summary>
+        public DateTime? PbaCredentialUtc { get; set; }
+
         public DateTime CreatedUtc { get; set; }
         public DateTime? LastLoginUtc { get; set; }
 

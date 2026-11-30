@@ -136,6 +136,8 @@ namespace Bente24.Shared.Contracts
         public string Notes { get; set; }
         /// <summary>null = unverändert lassen.</summary>
         public bool? EncryptionExempt { get; set; }
+        /// <summary>null = unverändert lassen. Pilot: Bibi PBA für dieses Gerät.</summary>
+        public bool? PbaEnabled { get; set; }
     }
 
     public class PxeStatus
@@ -256,6 +258,8 @@ namespace Bente24.Shared.Contracts
         public string RotateRecoveryKeyRequestId { get; set; }
         /// <summary>Gesetzt = BitLocker für einen Neustart anhalten; Wert = RequestId für die Quittung.</summary>
         public string SuspendRequestId { get; set; }
+        /// <summary>Soll-Zustand der Bibi PBA (immer gesetzt; Enabled=false = PBA entfernen, falls installiert).</summary>
+        public AgentPbaConfig Pba { get; set; }
     }
 
     public class AgentPinChange
@@ -302,6 +306,31 @@ namespace Bente24.Shared.Contracts
         public bool PinChangePending { get; set; }
         public int MinPinLength { get; set; }
         public bool AllowEnhancedPin { get; set; }
+
+        /// <summary>Bibi PBA ist für dieses Gerät freigeschaltet (ersetzt die PIN).</summary>
+        public bool PbaEnabled { get; set; }
+        public bool PbaActive { get; set; }
+        /// <summary>Anmeldename an der PBA (für den aktuellen Benutzer).</summary>
+        public string PbaUserName { get; set; }
+        /// <summary>Stand des PBA-Kennworts des aktuellen Benutzers (= letzte Portal-Anmeldung).</summary>
+        public DateTime? PbaCredentialUtc { get; set; }
+    }
+
+    /// <summary>Konsole: AD-Anbindung testen.</summary>
+    public class DirectoryTestRequest
+    {
+        public string UserName { get; set; }
+        public string Password { get; set; }
+    }
+
+    public class DirectoryTestResponse
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; }
+        public string DisplayName { get; set; }
+        public string WindowsAccount { get; set; }
+        public bool IsAdmin { get; set; }
+        public List<string> Groups { get; set; } = new List<string>();
     }
 
     public class SetPinRequest

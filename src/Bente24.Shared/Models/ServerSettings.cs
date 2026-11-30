@@ -40,6 +40,9 @@ namespace Bente24.Shared.Models
         // Bibi Endpoint Protection – Festplattenverschlüsselung
         public EncryptionPolicy Encryption { get; set; } = new EncryptionPolicy();
 
+        // AD-/LDAP-Anmeldung (Portal/Konsole, Quelle der PBA-Kennwörter)
+        public DirectorySettings Directory { get; set; } = new DirectorySettings();
+
         public DateTime ModifiedUtc { get; set; }
     }
 }
