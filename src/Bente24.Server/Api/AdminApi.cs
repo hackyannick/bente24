@@ -223,6 +223,8 @@ namespace Bente24.Server.Api
                     TempAdminActive = _db.AdminGrants.Count(g => g.Status == TempAdminStatus.Active && g.ExpiresUtc > now),
                     TempAdminRequested = _db.AdminGrants.Count(g => g.Status == TempAdminStatus.Requested),
                     DeploymentsPending = _db.Deployments.Count(d => d.Status == DeploymentStatus.Pending || d.Status == DeploymentStatus.Started),
+                    DevicesEncrypted = _db.Devices.Count(d => d.Encryption != null && d.Encryption.Compliance == EncryptionCompliance.Compliant),
+                    EncryptionNonCompliant = _db.Devices.Count(d => d.Encryption != null && IsNonCompliant(d.Encryption.Compliance)),
                     ServerVersion = ProductInfo.Version,
                     ServerTimeUtc = now
                 };
@@ -247,6 +249,12 @@ namespace Bente24.Server.Api
                 }
                 d.OwnerUserName = owner;
                 d.Notes = req.Notes;
+                if (req.EncryptionExempt.HasValue && req.EncryptionExempt.Value != d.EncryptionExempt)
+                {
+                    d.EncryptionExempt = req.EncryptionExempt.Value;
+                    ApplyCompliance(d);
+                    _db.AddAudit(ctx.UserName, d.EncryptionExempt ? "Gerät von Verschlüsselung ausgenommen" : "Ausnahme von Verschlüsselung aufgehoben", d.Hostname);
+                }
                 _db.Save(N.Devices);
                 _db.AddAudit(ctx.UserName, "Gerät geändert", d.Hostname, "Besitzer: " + (owner ?? "-"));
                 return DeviceView(d);
@@ -275,7 +283,9 @@ namespace Bente24.Server.Api
                 _db.Devices.Remove(d);
                 _db.AgentCredentials.Remove(d.Id);
                 _db.InventoryRequested.Remove(d.Id);
-                _db.Save(N.Devices, N.Jobs, N.AdminGrants, N.AgentCredentials, N.Flags);
+                _db.EncryptionCommands.Remove(d.Id);
+                // Wiederherstellungsschlüssel bleiben erhalten (Suche per Key-ID weiterhin möglich).
+                _db.Save(N.Devices, N.Jobs, N.AdminGrants, N.AgentCredentials, N.Flags, N.EncryptionCommands);
                 _db.AddAudit(ctx.UserName, "Gerät gelöscht", d.Hostname);
                 return new OkResponse();
             }
@@ -806,10 +816,21 @@ namespace Bente24.Server.Api
                 if (s.TempAdminMaxMinutes < 5) s.TempAdminMaxMinutes = 5;
                 if (s.TempAdminDefaultMinutes < 5) s.TempAdminDefaultMinutes = 5;
                 if (s.TempAdminDefaultMinutes > s.TempAdminMaxMinutes) s.TempAdminDefaultMinutes = s.TempAdminMaxMinutes;
+                if (s.Encryption == null) s.Encryption = old.Encryption ?? new EncryptionPolicy();
+                s.Encryption.MinPinLength = Math.Max(4, Math.Min(20, s.Encryption.MinPinLength));
+                if (s.Encryption.Method != BitLockerEncryptionMethod.XtsAes128 && s.Encryption.Method != BitLockerEncryptionMethod.XtsAes256)
+                    s.Encryption.Method = BitLockerEncryptionMethod.XtsAes256;
+                var oldEnc = Json.Serialize(old.Encryption);
                 s.ModifiedUtc = DateTime.UtcNow;
                 _db.Settings = s;
                 _db.Save(N.Settings);
                 _db.AddAudit(ctx.UserName, "Einstellungen geändert", "Server");
+                if (oldEnc != Json.Serialize(s.Encryption))
+                {
+                    _db.AddAudit(ctx.UserName, "Verschlüsselungsrichtlinie geändert", "Bibi Endpoint Protection",
+                        (s.Encryption.Enabled ? "aktiv" : "inaktiv") + ", " + s.Encryption.Method + (s.Encryption.RequirePin ? ", TPM+PIN" : ", nur TPM"));
+                    RecomputeAllCompliance();
+                }
                 copy = Json.Clone(s);
             }
             _pxe.Apply(copy);

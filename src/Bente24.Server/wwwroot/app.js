@@ -15,6 +15,7 @@
     devices: [],
     jobs: [],
     grants: [],
+    encryption: [],
     refreshTimer: null,
     tickTimer: null
   };
@@ -237,6 +238,7 @@
       case "jobs": p = loadJobs(); break;
       case "admin": p = loadAdmin(); break;
       case "approvals": p = loadApprovals(); break;
+      case "encryption": p = loadEncryption(); break;
     }
     if (state.user && state.user.role === "Admin") updateApprovalCount();
     return Promise.resolve(p).catch(function (err) { if (initial) toast(err.message, "error"); });
@@ -725,6 +727,217 @@
       return;
     }
   });
+
+  // ------------------------------------------------------------------
+  // Verschlüsselung (Bibi Endpoint Protection)
+  // ------------------------------------------------------------------
+  var COMPLIANCE = {
+    Unknown: ["Unbekannt", ""],
+    NotApplicable: ["Nicht erforderlich", ""],
+    Compliant: ["Geschützt", "success"],
+    InProgress: ["Wird verschlüsselt", "primary", true],
+    PinMissing: ["PIN fehlt", "warning"],
+    NotEncrypted: ["Nicht verschlüsselt", "danger"],
+    ProtectionSuspended: ["Angehalten", "warning"],
+    RecoveryKeyNotEscrowed: ["Schlüssel nicht gesichert", "warning"],
+    TpmNotReady: ["TPM nicht bereit", "danger"],
+    NotSupported: ["Nicht unterstützt", ""],
+    Error: ["Fehler", "danger"]
+  };
+  var CONVERSION = {
+    FullyEncrypted: "Verschlüsselt",
+    FullyDecrypted: "Nicht verschlüsselt",
+    EncryptionInProgress: "Wird verschlüsselt",
+    DecryptionInProgress: "Wird entschlüsselt",
+    EncryptionPaused: "Verschlüsselung pausiert",
+    DecryptionPaused: "Entschlüsselung pausiert",
+    Unknown: "Unbekannt"
+  };
+  var PROTECTOR = {
+    Tpm: "TPM",
+    TpmPin: "TPM + PIN",
+    TpmStartupKey: "TPM + Startschlüssel",
+    TpmPinStartupKey: "TPM + PIN + Startschlüssel",
+    RecoveryPassword: "Wiederherstellungskennwort",
+    ExternalKey: "Externer Schlüssel",
+    Password: "Kennwort"
+  };
+  var VOLUME_KIND = { OperatingSystem: "System", FixedData: "Daten", Removable: "Wechseldatenträger" };
+  var LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  var UNLOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+
+  function fmtMethod(m) {
+    if (!m) return "";
+    var x = /^XtsAes(\d+)$/.exec(m) || /^Aes(\d+)$/.exec(m);
+    return x ? (m.indexOf("Xts") === 0 ? "XTS-AES " : "AES ") + x[1] : m;
+  }
+
+  function loadEncryption() {
+    return api("GET", "/api/portal/encryption").then(function (list) {
+      state.encryption = list || [];
+      renderEncryption();
+    });
+  }
+
+  function encIconClass(c) {
+    if (c === "Compliant") return "ok";
+    if (c === "InProgress") return "busy";
+    if (c === "NotEncrypted" || c === "TpmNotReady" || c === "Error") return "bad";
+    if (c === "PinMissing" || c === "ProtectionSuspended" || c === "RecoveryKeyNotEscrowed") return "warn";
+    return "";
+  }
+
+  function volumeHtml(v) {
+    var busy = v.conversionStatus === "EncryptionInProgress" || v.conversionStatus === "DecryptionInProgress" ||
+      v.conversionStatus === "EncryptionPaused" || v.conversionStatus === "DecryptionPaused";
+    var top = esc(v.mountPoint || "?") + ' <span class="muted">(' + esc(VOLUME_KIND[v.kind] || v.kind) + ")</span>";
+    var right = esc(CONVERSION[v.conversionStatus] || v.conversionStatus) +
+      (v.conversionStatus === "FullyEncrypted" ? "" : " · " + esc(v.encryptionPercentage || 0) + " %");
+    var sub = [];
+    if (v.encryptionMethod && v.conversionStatus !== "FullyDecrypted") sub.push(fmtMethod(v.encryptionMethod));
+    if (v.conversionStatus !== "FullyDecrypted") sub.push(v.protectionOn ? "Schutz an" : "Schutz aus");
+    var prot = (v.keyProtectors || []).map(function (k) { return PROTECTOR[k] || k; });
+    if (prot.length) sub.push("Schlüsselschutz: " + prot.join(", "));
+    if (v.autoUnlock) sub.push("automatisch entsperrt");
+    return '<div class="enc-volume"><div class="enc-volume-top"><span>' + top + "</span><span>" + right + "</span></div>" +
+      (busy ? '<div class="bar"><span style="width:' + Math.max(2, Math.min(100, v.encryptionPercentage || 0)) + '%"></span></div>' : "") +
+      (sub.length ? '<div class="enc-volume-sub">' + esc(sub.join(" · ")) + "</div>" : "") + "</div>";
+  }
+
+  function renderEncryption() {
+    var list = state.encryption;
+    if (!list.length) {
+      $("encryption-grid").innerHTML = empty("🔒", "Ihrem Konto ist noch kein Gerät zugeordnet.");
+      return;
+    }
+    $("encryption-grid").innerHTML = list.map(function (d) {
+      var st = d.status;
+      var c = st ? st.compliance : "Unknown";
+      var vols = st && st.volumes ? st.volumes.slice().sort(function (a, b) {
+        return (a.kind === "OperatingSystem" ? 0 : 1) - (b.kind === "OperatingSystem" ? 0 : 1) || String(a.mountPoint).localeCompare(String(b.mountPoint));
+      }) : [];
+      var msg = st ? (st.complianceMessage || "") : "Der Agent hat noch keinen Verschlüsselungsstatus gemeldet.";
+      var tpm = !st ? "–" : !st.tpmPresent ? "nicht vorhanden" : (st.tpmReady ? "bereit" : "nicht bereit") + (st.tpmVersion ? " (TPM " + st.tpmVersion + ")" : "");
+
+      var pinState;
+      if (d.pinChangePending) pinState = '<span class="badge badge-info"><span class="spin"></span>Neue PIN wird übernommen</span>';
+      else if (d.pinSet) pinState = '<span class="badge badge-success">PIN aktiv</span>';
+      else if (d.pinRequired) pinState = '<span class="badge badge-warning">PIN fehlt</span>';
+      else pinState = '<span class="badge">Keine PIN</span>';
+
+      var canPin = st && st.bitLockerAvailable && st.tpmReady && (d.policyEnabled || vols.some(function (v) {
+        return v.kind === "OperatingSystem" && v.conversionStatus !== "FullyDecrypted";
+      }));
+      var hasKey = st && vols.some(function (v) { return (v.recoveryProtectorIds || []).length > 0; });
+
+      return '<article class="card enc-card">' +
+        '<div class="enc-head"><div class="enc-icon ' + encIconClass(c) + '">' + (c === "Compliant" || c === "PinMissing" ? LOCK_SVG : UNLOCK_SVG) + "</div>" +
+        "<div><h3>" + esc(d.deviceName) + "</h3>" +
+        '<div class="tiny muted"><span class="status-dot' + (d.isOnline ? " online" : "") + '"></span>' + (d.isOnline ? "Online" : "Offline") +
+        (st && st.reportedUtc ? " · Stand " + esc(relTime(st.reportedUtc)) : "") + "</div></div>" + badge(COMPLIANCE, c) + "</div>" +
+        (msg ? '<p class="enc-msg">' + esc(msg) + "</p>" : "") +
+        (vols.length ? '<div class="enc-volumes">' + vols.map(volumeHtml).join("") + "</div>" : "") +
+        '<dl class="kv"><dt>TPM</dt><dd>' + esc(tpm) + "</dd>" +
+        (d.exempt ? "<dt>Richtlinie</dt><dd>Gerät ist ausgenommen</dd>" : "") + "</dl>" +
+        '<div class="enc-pin"><div><strong>Pre-Boot-PIN</strong> ' + pinState + "</div>" +
+        '<div class="enc-actions">' +
+        (canPin ? '<button class="btn btn-sm btn-primary" data-enc-pin="' + esc(d.deviceId) + '">' + (d.pinSet ? "PIN ändern" : "PIN festlegen") + "</button>" : "") +
+        (hasKey ? '<button class="btn btn-sm" data-enc-key="' + esc(d.deviceId) + '">Wiederherstellungsschlüssel</button>' : "") +
+        "</div></div></article>";
+    }).join("");
+  }
+
+  function encDevice(id) {
+    return state.encryption.filter(function (d) { return d.deviceId === id; })[0];
+  }
+
+  $("encryption-grid").addEventListener("click", function (e) {
+    var pinBtn = e.target.closest("[data-enc-pin]");
+    if (pinBtn) { openPinDialog(encDevice(pinBtn.getAttribute("data-enc-pin"))); return; }
+    var keyBtn = e.target.closest("[data-enc-key]");
+    if (keyBtn) openRecoveryDialog(encDevice(keyBtn.getAttribute("data-enc-key")));
+  });
+
+  function openPinDialog(d) {
+    if (!d) return;
+    var digitsOnly = !d.allowEnhancedPin;
+    var insecure = location.protocol === "http:";
+    var body = '<div class="stack-sm">' +
+      '<p class="muted" style="margin:0">Gerät <strong>' + esc(d.deviceName) + "</strong>. Die PIN wird bei jedem Start vor Windows abgefragt.</p>" +
+      "<label>Neue PIN<input id=\"pin1\" type=\"password\" autocomplete=\"new-password\" maxlength=\"20\"" +
+      (digitsOnly ? ' inputmode="numeric" pattern="[0-9]*"' : "") + "></label>" +
+      "<label>PIN wiederholen<input id=\"pin2\" type=\"password\" autocomplete=\"new-password\" maxlength=\"20\"" +
+      (digitsOnly ? ' inputmode="numeric" pattern="[0-9]*"' : "") + "></label>" +
+      '<p class="hint" style="margin:0">Mindestens ' + esc(d.minPinLength) + " und höchstens 20 " +
+      (digitsOnly ? "Ziffern." : "Zeichen (Buchstaben, Ziffern, einfache Sonderzeichen; keine Umlaute).") +
+      " Keine einfachen Folgen wie 123456 oder 111111.</p>" +
+      (digitsOnly ? "" : '<div class="notice">Vor dem Windows-Start gilt das <strong>US-Tastaturlayout</strong>: Y und Z sind vertauscht, ' +
+        "Sonderzeichen liegen an anderen Stellen. Verwenden Sie am besten nur Buchstaben und Ziffern.</div>") +
+      (insecure ? '<div class="notice">Verbindung unverschlüsselt (HTTP) – für PIN-Übertragung HTTPS empfohlen.</div>' : "") +
+      '<div class="notice notice-info">Die PIN wird beim nächsten Abgleich des Agents (≈1 Min.) aktiv und beim nächsten Neustart abgefragt.</div>' +
+      "</div>";
+    openModal(d.pinSet ? "Pre-Boot-PIN ändern" : "Pre-Boot-PIN festlegen", body, [
+      { label: "Abbrechen" },
+      {
+        label: "PIN speichern", cls: "btn-primary", action: function () {
+          var p1 = $("pin1").value, p2 = $("pin2").value;
+          if (!p1) throw new Error("Bitte eine PIN eingeben.");
+          if (p1 !== p2) throw new Error("Die PINs stimmen nicht überein.");
+          return api("POST", "/api/portal/encryption/pin", { deviceId: d.deviceId, pin: p1 }).then(function (r) {
+            toast((r && r.message) || "PIN gespeichert.", "success");
+            return loadEncryption();
+          });
+        }
+      }
+    ]);
+  }
+
+  function openRecoveryDialog(d) {
+    if (!d) return;
+    var body = '<div class="stack-sm">' +
+      '<p class="muted" style="margin:0">Gerät <strong>' + esc(d.deviceName) + "</strong>. Der Abruf wird protokolliert.</p>" +
+      '<label>Schlüssel-ID (optional)<input id="rk-id" maxlength="40" placeholder="z.B. 1A2B3C4D" autocomplete="off" spellcheck="false"></label>' +
+      '<p class="hint" style="margin:-.4rem 0 0">Die ersten 8 Zeichen der Schlüssel-ID vom blauen BitLocker-Bildschirm. Leer lassen für den aktuellen Schlüssel des Systemlaufwerks.</p>' +
+      '<label>Grund<input id="rk-reason" maxlength="200" placeholder="z.B. BitLocker-Wiederherstellung nach BIOS-Update" required></label>' +
+      "</div>";
+    openModal("Wiederherstellungsschlüssel anzeigen", body, [
+      { label: "Abbrechen" },
+      {
+        label: "Schlüssel anzeigen", cls: "btn-primary", action: function () {
+          var reason = $("rk-reason").value.trim();
+          if (!reason) throw new Error("Bitte einen Grund angeben.");
+          return api("POST", "/api/portal/encryption/recoverykey", {
+            deviceId: d.deviceId, keyId: $("rk-id").value.trim(), reason: reason
+          }).then(function (k) { showRecoveryKey(k); return false; });
+        }
+      }
+    ]);
+  }
+
+  function showRecoveryKey(k) {
+    var groups = String(k.recoveryPassword || "").split("-");
+    var body = '<div class="stack-sm">' +
+      '<div class="key-meta">Gerät <strong>' + esc(k.deviceName || "") + "</strong> · Laufwerk " + esc(k.mountPoint || "?") +
+      '<br>Schlüssel-ID <code>' + esc(k.keyId || "") + "</code></div>" +
+      '<div class="recovery-key" aria-label="Wiederherstellungsschlüssel">' + groups.map(function (g) { return "<span>" + esc(g) + "</span>"; }).join("") + "</div>" +
+      '<div class="notice">Geben Sie den Schlüssel auf dem BitLocker-Wiederherstellungsbildschirm ein. Aus Sicherheitsgründen wird er ' +
+      "nach dem Abruf in der Regel automatisch durch einen neuen ersetzt – notieren Sie ihn nicht dauerhaft.</div>" +
+      "</div>";
+    openModal("Wiederherstellungsschlüssel", body, [
+      {
+        label: "Kopieren", action: function () {
+          var text = k.recoveryPassword || "";
+          var done = function () { toast("Schlüssel kopiert.", "success"); return false; };
+          if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(done);
+          var ta = document.createElement("textarea");
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); } finally { ta.remove(); }
+          return done();
+        }
+      },
+      { label: "Schließen", cls: "btn-primary" }
+    ]);
+  }
 
   // ------------------------------------------------------------------
   // Start

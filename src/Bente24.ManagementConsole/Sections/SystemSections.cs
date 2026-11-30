@@ -235,6 +235,14 @@ namespace Bente24.ManagementConsole.Sections
             };
             _grid.PropertyValueChanged += (s, e) =>
             {
+                if (e.ChangedItem != null && e.ChangedItem.PropertyDescriptor != null &&
+                    e.ChangedItem.PropertyDescriptor.Name == "EncryptionEnabled" &&
+                    e.ChangedItem.Value is bool && (bool)e.ChangedItem.Value && !ConfirmEnableEncryption())
+                {
+                    if (_settings != null && _settings.Encryption != null) _settings.Encryption.Enabled = false;
+                    _grid.Refresh();
+                    return;
+                }
                 _dirty = true;
                 UpdateCommandStates();
                 UpdateCommand();
@@ -277,6 +285,19 @@ namespace Bente24.ManagementConsole.Sections
             _grid.SelectedObject = new SettingsModel(_settings);
             _dirty = false;
             UpdateCommand();
+        }
+
+        private bool ConfirmEnableEncryption()
+        {
+            return Ui.Confirm(Owner,
+                "BitLocker-Verschlüsselung erzwingen?\n\n" +
+                "• Alle nicht ausgenommenen Geräte werden vom Agent mit BitLocker verschlüsselt.\n" +
+                "• Die Wiederherstellungsschlüssel werden verschlüsselt auf dem Bente24-Server gespeichert – " +
+                "die Verschlüsselung startet erst, nachdem der Schlüssel dort gesichert ist.\n" +
+                "• Mit „Pre-Boot-PIN erforderlich“ legen die Benutzer ihre PIN im Webportal fest; bis dahin gilt TPM-Schutz.\n\n" +
+                "WICHTIG: Sichern Sie das Datenverzeichnis des Servers (%ProgramData%\\Bente24\\Server) regelmäßig! " +
+                "Geht der Server verloren, sind die Wiederherstellungsschlüssel verloren.\n\n" +
+                "Die Änderung wird erst mit „Speichern“ wirksam.", true);
         }
 
         private void UpdateCommand()
@@ -326,12 +347,24 @@ namespace Bente24.ManagementConsole.Sections
             public SettingsModel(ServerSettings s)
             {
                 _s = s;
+                // ältere Server liefern evtl. keine Verschlüsselungsrichtlinie
+                if (_s.Encryption == null) _s.Encryption = new EncryptionPolicy();
+            }
+
+            private EncryptionPolicy Enc
+            {
+                get
+                {
+                    if (_s.Encryption == null) _s.Encryption = new EncryptionPolicy();
+                    return _s.Encryption;
+                }
             }
 
             private const string CatGeneral = "1. Allgemein";
             private const string CatSelfService = "2. Self-Service";
             private const string CatPxe = "3. PXE / Netzwerkboot";
             private const string CatDeploy = "4. OS-Deployment";
+            private const string CatEncryption = "5. Festplattenverschlüsselung (BitLocker)";
 
             [Category(CatGeneral), DisplayName("Öffentliche Server-URL"), Description("URL, unter der Agents und iPXE den Server erreichen, z.B. http://192.168.178.10:8080 (kein localhost!).")]
             public string PublicBaseUrl { get { return _s.PublicBaseUrl; } set { _s.PublicBaseUrl = value; } }
@@ -406,6 +439,37 @@ namespace Bente24.ManagementConsole.Sections
 
             [Category(CatDeploy), DisplayName("Organisation"), Description("Registrierte Organisation in Windows.")]
             public string DefaultOrganization { get { return _s.DefaultOrganization; } set { _s.DefaultOrganization = value; } }
+
+            [Category(CatEncryption), DisplayName("BitLocker erzwingen"), Description("Ja = der Agent verschlüsselt alle nicht ausgenommenen Geräte mit BitLocker. Wiederherstellungsschlüssel werden vorher auf dem Server gesichert.")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool EncryptionEnabled { get { return Enc.Enabled; } set { Enc.Enabled = value; } }
+
+            [Category(CatEncryption), DisplayName("Verschlüsselungsmethode"), Description("XTS-AES 256 empfohlen. Bereits verschlüsselte Laufwerke werden nicht umgeschlüsselt.")]
+            [TypeConverter(typeof(LabeledEnumConverter<BitLockerEncryptionMethod>))]
+            public BitLockerEncryptionMethod EncryptionMethod { get { return Enc.Method; } set { Enc.Method = value; } }
+
+            [Category(CatEncryption), DisplayName("Nur belegten Speicher verschlüsseln"), Description("Deutlich schneller; für neue/neu installierte Geräte unbedenklich. Nein = gesamter Datenträger (auch früher gelöschte Daten).")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool EncryptionUsedSpaceOnly { get { return Enc.UsedSpaceOnly; } set { Enc.UsedSpaceOnly = value; } }
+
+            [Category(CatEncryption), DisplayName("Pre-Boot-PIN erforderlich (TPM + PIN)"), Description("Pre-Boot-Authentifizierung: Vor dem Windows-Start muss eine PIN eingegeben werden. Benutzer legen die PIN im Webportal fest; bis dahin schützt nur das TPM.")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool EncryptionRequirePin { get { return Enc.RequirePin; } set { Enc.RequirePin = value; } }
+
+            [Category(CatEncryption), DisplayName("Erweiterte PIN erlauben"), Description("Ja = PIN darf Buchstaben und Sonderzeichen enthalten (Achtung: Vor dem Start gilt das US-Tastaturlayout).")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool EncryptionAllowEnhancedPin { get { return Enc.AllowEnhancedPin; } set { Enc.AllowEnhancedPin = value; } }
+
+            [Category(CatEncryption), DisplayName("PIN-Mindestlänge"), Description("Mindestanzahl Zeichen der Pre-Boot-PIN (4–20).")]
+            public int EncryptionMinPinLength { get { return Enc.MinPinLength; } set { Enc.MinPinLength = Math.Max(4, Math.Min(20, value)); } }
+
+            [Category(CatEncryption), DisplayName("Feste Datenlaufwerke verschlüsseln"), Description("Weitere interne Laufwerke ebenfalls verschlüsseln; sie werden beim Windows-Start automatisch entsperrt.")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool EncryptionFixedDataDrives { get { return Enc.EncryptFixedDataDrives; } set { Enc.EncryptFixedDataDrives = value; } }
+
+            [Category(CatEncryption), DisplayName("Schlüssel nach Abruf rotieren"), Description("Ja = ein angezeigter oder im Portal abgerufener Wiederherstellungsschlüssel wird danach automatisch durch einen neuen ersetzt.")]
+            [TypeConverter(typeof(JaNeinConverter))]
+            public bool EncryptionRotateAfterUse { get { return Enc.RotateRecoveryKeyAfterUse; } set { Enc.RotateRecoveryKeyAfterUse = value; } }
 
             [Category(CatGeneral), DisplayName("Zuletzt geändert"), ReadOnly(true)]
             public string Modified { get { return Format.Local(_s.ModifiedUtc); } }

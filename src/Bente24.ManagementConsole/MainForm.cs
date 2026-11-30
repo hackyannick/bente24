@@ -33,7 +33,7 @@ namespace Bente24.ManagementConsole
         private readonly ToolStripProgressBar _progress;
         private readonly Timer _refreshTimer;
         private SectionBase _current;
-        private NavItem _jobsNav, _grantsNav, _deploymentsNav, _dashboardNav;
+        private NavItem _jobsNav, _grantsNav, _deploymentsNav, _dashboardNav, _encryptionNav;
         private bool _badgeLoading;
         private string _serverVersion;
         private Font _navBoldFont;
@@ -133,6 +133,8 @@ namespace Bente24.ManagementConsole
             Item("Geräte", () => new DevicesSection());
             _jobsNav = Item("Aufträge", () => new JobsSection());
             _grantsNav = Item("Admin auf Zeit", () => new AdminGrantsSection());
+            Header("SICHERHEIT");
+            _encryptionNav = Item("Verschlüsselung", () => new EncryptionSection());
             Header("SOFTWARE");
             Item("Softwarepakete", () => new PackagesSection());
             Header("BETRIEBSSYSTEME");
@@ -284,6 +286,7 @@ namespace Bente24.ManagementConsole
                 _jobsNav.Badge = stats.ApprovalsWaiting;
                 _grantsNav.Badge = stats.TempAdminRequested;
                 _deploymentsNav.Badge = stats.DeploymentsPending;
+                _encryptionNav.Badge = stats.EncryptionNonCompliant;
                 _dashboardNav.Badge = 0;
                 if (!IsDisposed) _navList.Invalidate();
             }

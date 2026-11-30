@@ -42,6 +42,7 @@
           <button data-tab="devices" class="tab">Meine Geräte</button>
           <button data-tab="jobs" class="tab">Meine Anfragen</button>
           <button data-tab="admin" class="tab">Admin auf Zeit</button>
+          <button data-tab="encryption" class="tab">Verschlüsselung</button>
           <button data-tab="approvals" class="tab" data-admin-only hidden>Genehmigungen <span class="count" id="approval-count" hidden></span></button>
         </nav>
         <div class="user-menu">
@@ -134,6 +135,22 @@
             <div class="stack" id="admin-grants"></div>
           </div>
         </div>
+      </section>
+
+      <!-- Verschlüsselung (Bibi Endpoint Protection) -->
+      <section class="view" id="view-encryption" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Verschlüsselung</h1>
+            <p class="muted">BitLocker-Festplattenverschlüsselung Ihrer Geräte, Pre-Boot-PIN und Wiederherstellungsschlüssel.</p>
+          </div>
+        </div>
+        <div class="grid grid-wide" id="encryption-grid"></div>
+        <p class="hint enc-footnote">
+          Die Pre-Boot-PIN wird bei jedem Start <strong>vor</strong> Windows abgefragt. Danach melden Sie sich wie gewohnt mit
+          Ihrem Windows-/AD-Konto an. Wenn Sie die PIN vergessen oder das Gerät einen Wiederherstellungsschlüssel verlangt,
+          können Sie ihn hier abrufen – jeder Abruf wird protokolliert.
+        </p>
       </section>
 
       <!-- Genehmigungen -->

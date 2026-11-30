@@ -15,6 +15,8 @@ namespace Bente24.ManagementConsole.Infrastructure
         public static readonly Font TileValueFont = new Font("Segoe UI Semilight", 22F);
         public static readonly Font SmallFont = new Font("Segoe UI", 8F);
         public static readonly Font MonoFont = new Font("Consolas", 9.5F);
+        /// <summary>Große Schrift für Wiederherstellungskennwörter (gut vorlesbar).</summary>
+        public static readonly Font KeyFont = new Font("Consolas", 14F, FontStyle.Bold);
 
         public static readonly Color Accent = Color.FromArgb(0, 103, 192);
         public static readonly Color AccentLight = Color.FromArgb(204, 228, 247);

@@ -33,6 +33,10 @@ namespace Bente24.Server.Data
         public List<AuditEntry> Audit = new List<AuditEntry>();
         /// <summary>Geräte, von denen ein frisches Inventar angefordert wurde.</summary>
         public HashSet<string> InventoryRequested = new HashSet<string>();
+        /// <summary>BitLocker-Wiederherstellungsschlüssel (Kennwörter geschützt, siehe SecretProtector).</summary>
+        public List<RecoveryKeyRecord> RecoveryKeys = new List<RecoveryKeyRecord>();
+        /// <summary>DeviceId → offene Verschlüsselungsbefehle (PIN, Rotation, Anhalten).</summary>
+        public Dictionary<string, EncryptionCommandState> EncryptionCommands = new Dictionary<string, EncryptionCommandState>();
 
         public static class Names
         {
@@ -47,6 +51,8 @@ namespace Bente24.Server.Data
             public const string AgentCredentials = "agentcredentials";
             public const string Audit = "audit";
             public const string Flags = "flags";
+            public const string RecoveryKeys = "recoverykeys";
+            public const string EncryptionCommands = "encryptioncommands";
         }
 
         public Database(string dbDirectory)
@@ -70,6 +76,8 @@ namespace Bente24.Server.Data
                 AgentCredentials = Read(Names.AgentCredentials, AgentCredentials);
                 Audit = Read(Names.Audit, Audit);
                 InventoryRequested = new HashSet<string>(Read(Names.Flags, new List<string>()));
+                RecoveryKeys = Read(Names.RecoveryKeys, RecoveryKeys);
+                EncryptionCommands = Read(Names.EncryptionCommands, EncryptionCommands);
             }
         }
 
@@ -109,6 +117,8 @@ namespace Bente24.Server.Data
                     case Names.AgentCredentials: data = AgentCredentials; break;
                     case Names.Audit: data = Audit; break;
                     case Names.Flags: data = InventoryRequested.ToList(); break;
+                    case Names.RecoveryKeys: data = RecoveryKeys; break;
+                    case Names.EncryptionCommands: data = EncryptionCommands; break;
                     default: throw new ArgumentException("Unbekannte Collection " + name);
                 }
                 WriteAtomic(PathOf(name), Json.Serialize(data, true));
@@ -120,7 +130,8 @@ namespace Bente24.Server.Data
             lock (Sync)
             {
                 Save(Names.Devices, Names.Packages, Names.Jobs, Names.AdminGrants, Names.Users, Names.OsImages,
-                    Names.Deployments, Names.Settings, Names.AgentCredentials, Names.Audit, Names.Flags);
+                    Names.Deployments, Names.Settings, Names.AgentCredentials, Names.Audit, Names.Flags,
+                    Names.RecoveryKeys, Names.EncryptionCommands);
             }
         }
 

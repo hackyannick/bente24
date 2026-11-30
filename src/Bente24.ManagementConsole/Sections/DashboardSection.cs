@@ -35,6 +35,11 @@ namespace Bente24.ManagementConsole.Sections
                 set { _value.Text = value; }
             }
 
+            public Color ValueColor
+            {
+                set { _value.ForeColor = value; }
+            }
+
             protected override void OnPaint(PaintEventArgs e)
             {
                 base.OnPaint(e);
@@ -43,7 +48,7 @@ namespace Bente24.ManagementConsole.Sections
             }
         }
 
-        private readonly Tile _devices, _packages, _jobsOpen, _failed, _succeeded, _approvals, _admins, _deployments;
+        private readonly Tile _devices, _packages, _jobsOpen, _failed, _succeeded, _approvals, _admins, _deployments, _encrypted, _encNonCompliant;
         private readonly ItemGrid<Job> _jobGrid;
         private readonly ItemGrid<TempAdminGrant> _grantGrid;
         private readonly Label _serverInfo;
@@ -64,7 +69,9 @@ namespace Bente24.ManagementConsole.Sections
             _approvals = new Tile("Genehmigungen wartend", Theme.Warn);
             _admins = new Tile("Admin auf Zeit aktiv / angefragt", Theme.Warn);
             _deployments = new Tile("OS-Deployments ausstehend", Theme.Info);
-            tiles.Controls.AddRange(new Control[] { _devices, _packages, _jobsOpen, _succeeded, _failed, _approvals, _admins, _deployments });
+            _encrypted = new Tile("Verschlüsselt (konform) / Geräte", Theme.Ok);
+            _encNonCompliant = new Tile("Verschlüsselung nicht konform", Theme.Neutral);
+            tiles.Controls.AddRange(new Control[] { _devices, _packages, _jobsOpen, _succeeded, _failed, _approvals, _admins, _deployments, _encrypted, _encNonCompliant });
 
             _serverInfo = new Label { Dock = DockStyle.Top, Height = Dpi.S(24), ForeColor = Theme.Muted };
 
@@ -140,6 +147,9 @@ namespace Bente24.ManagementConsole.Sections
             _approvals.Value = s.ApprovalsWaiting.ToString();
             _admins.Value = s.TempAdminActive + " / " + s.TempAdminRequested;
             _deployments.Value = s.DeploymentsPending.ToString();
+            _encrypted.Value = s.DevicesEncrypted + " / " + s.DeviceCount;
+            _encNonCompliant.Value = s.EncryptionNonCompliant.ToString();
+            _encNonCompliant.ValueColor = s.EncryptionNonCompliant > 0 ? Theme.Warn : Theme.Ok;
             _serverInfo.Text = "Server-Version " + s.ServerVersion + " · Serverzeit " +
                                s.ServerTimeUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss");
 

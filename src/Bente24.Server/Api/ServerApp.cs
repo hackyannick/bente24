@@ -27,6 +27,7 @@ namespace Bente24.Server.Api
         private readonly SessionManager _sessions = new SessionManager();
         private readonly Router _router = new Router();
         private readonly PxeManager _pxe;
+        private readonly SecretProtector _secrets;
         private WebServer _web;
         private Timer _housekeeping;
 
@@ -36,6 +37,7 @@ namespace Bente24.Server.Api
             _config = config;
             _db = new Database(paths.DbDir);
             _pxe = new PxeManager(paths);
+            _secrets = new SecretProtector(paths.DataDir);
         }
 
         public void Start()
@@ -48,6 +50,7 @@ namespace Bente24.Server.Api
             MapAdminRoutes();
             MapAgentRoutes();
             MapPxeRoutes();
+            MapEncryptionRoutes();
 
             _web = new WebServer(_router, Authenticate, ServeStatic);
             _web.Start(_config.HttpPrefixes, _config.HttpPort);

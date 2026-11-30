@@ -99,8 +99,113 @@ namespace Bente24.ManagementConsole.Infrastructure
                     { (int)PxeUnknownClientAction.LocalBoot, "Lokal booten" },
                     { (int)PxeUnknownClientAction.Menu, "iPXE-Menü anzeigen" }
                 }
+            },
+            {
+                typeof(EncryptionCompliance), new Dictionary<int, string>
+                {
+                    { (int)EncryptionCompliance.Unknown, "Unbekannt" },
+                    { (int)EncryptionCompliance.NotApplicable, "Ausgenommen/inaktiv" },
+                    { (int)EncryptionCompliance.Compliant, "Konform" },
+                    { (int)EncryptionCompliance.InProgress, "Wird verschlüsselt" },
+                    { (int)EncryptionCompliance.PinMissing, "PIN fehlt" },
+                    { (int)EncryptionCompliance.NotEncrypted, "Nicht verschlüsselt" },
+                    { (int)EncryptionCompliance.ProtectionSuspended, "Angehalten" },
+                    { (int)EncryptionCompliance.RecoveryKeyNotEscrowed, "Schlüssel nicht gesichert" },
+                    { (int)EncryptionCompliance.TpmNotReady, "TPM nicht bereit" },
+                    { (int)EncryptionCompliance.NotSupported, "Nicht unterstützt" },
+                    { (int)EncryptionCompliance.Error, "Fehler" }
+                }
+            },
+            {
+                typeof(VolumeConversionStatus), new Dictionary<int, string>
+                {
+                    { (int)VolumeConversionStatus.Unknown, "Unbekannt" },
+                    { (int)VolumeConversionStatus.FullyDecrypted, "Nicht verschlüsselt" },
+                    { (int)VolumeConversionStatus.FullyEncrypted, "Verschlüsselt" },
+                    { (int)VolumeConversionStatus.EncryptionInProgress, "Verschlüsselung läuft" },
+                    { (int)VolumeConversionStatus.DecryptionInProgress, "Entschlüsselung läuft" },
+                    { (int)VolumeConversionStatus.EncryptionPaused, "Verschlüsselung pausiert" },
+                    { (int)VolumeConversionStatus.DecryptionPaused, "Entschlüsselung pausiert" }
+                }
+            },
+            {
+                typeof(VolumeKind), new Dictionary<int, string>
+                {
+                    { (int)VolumeKind.OperatingSystem, "Systemlaufwerk" },
+                    { (int)VolumeKind.FixedData, "Datenlaufwerk" },
+                    { (int)VolumeKind.Removable, "Wechseldatenträger" }
+                }
+            },
+            {
+                typeof(BitLockerEncryptionMethod), new Dictionary<int, string>
+                {
+                    { (int)BitLockerEncryptionMethod.XtsAes128, "XTS-AES 128" },
+                    { (int)BitLockerEncryptionMethod.XtsAes256, "XTS-AES 256" }
+                }
             }
         };
+
+        private static readonly Dictionary<string, string> ProtectorNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Tpm", "TPM" },
+            { "TpmPin", "TPM + PIN" },
+            { "TpmStartupKey", "TPM + Systemstartschlüssel" },
+            { "TpmPinStartupKey", "TPM + PIN + Systemstartschlüssel" },
+            { "RecoveryPassword", "Wiederherstellungskennwort" },
+            { "NumericalPassword", "Wiederherstellungskennwort" },
+            { "ExternalKey", "Externer Schlüssel" },
+            { "Password", "Kennwort" },
+            { "PublicKey", "Zertifikat" },
+            { "TpmNetworkKey", "Netzwerkentsperrung" },
+            { "AdAccountOrGroup", "AD-Konto/Gruppe" }
+        };
+
+        /// <summary>Deutscher Name eines BitLocker-Schlüsselschutzes ("TpmPin" → "TPM + PIN").</summary>
+        public static string Protector(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            string s;
+            return ProtectorNames.TryGetValue(name, out s) ? s : name;
+        }
+
+        public static string Protectors(IEnumerable<string> names)
+        {
+            if (names == null) return "";
+            return string.Join(", ", names.Where(n => !string.IsNullOrEmpty(n)).Select(Protector).Distinct());
+        }
+
+        /// <summary>Anzeigename einer Verschlüsselungsmethode ("XtsAes256" → "XTS-AES 256").</summary>
+        public static string Method(string method)
+        {
+            if (string.IsNullOrEmpty(method)) return "";
+            BitLockerEncryptionMethod m;
+            if (Enum.TryParse(method, true, out m) && Enum.IsDefined(typeof(BitLockerEncryptionMethod), m)) return Of(m);
+            switch (method.ToLowerInvariant())
+            {
+                case "aes128": return "AES 128";
+                case "aes256": return "AES 256";
+                case "aes128diffuser": return "AES 128 (Diffuser)";
+                case "aes256diffuser": return "AES 256 (Diffuser)";
+                case "none": return "–";
+                default: return method;
+            }
+        }
+
+        public static Color? ColorOf(EncryptionCompliance c)
+        {
+            switch (c)
+            {
+                case EncryptionCompliance.Compliant: return Theme.Ok;
+                case EncryptionCompliance.InProgress: return Theme.Info;
+                case EncryptionCompliance.PinMissing:
+                case EncryptionCompliance.ProtectionSuspended:
+                case EncryptionCompliance.TpmNotReady: return Theme.Warn;
+                case EncryptionCompliance.NotEncrypted:
+                case EncryptionCompliance.RecoveryKeyNotEscrowed:
+                case EncryptionCompliance.Error: return Theme.Error;
+                default: return Theme.Neutral;
+            }
+        }
 
         public static string Of(Enum value)
         {

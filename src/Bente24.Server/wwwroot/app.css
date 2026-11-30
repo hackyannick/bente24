@@ -348,3 +348,44 @@ input[type="range"] { padding: 0; accent-color: var(--primary); background: tran
   .grid, .grid-wide { grid-template-columns: 1fr; }
   h1 { font-size: 1.35rem; }
 }
+
+/* ---------- Verschlüsselung (Bibi Endpoint Protection) ---------- */
+.enc-card { padding: 18px; display: flex; flex-direction: column; gap: .85rem; }
+.enc-head { display: flex; align-items: flex-start; gap: .75rem; }
+.enc-head h3 { margin: 0; font-size: 1.05rem; }
+.enc-head .badge { margin-left: auto; }
+.enc-icon {
+  width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; flex: none;
+  background: var(--neutral-soft); color: var(--muted);
+}
+.enc-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.enc-icon.ok { background: var(--success-soft); color: var(--success); }
+.enc-icon.warn { background: var(--warning-soft); color: var(--warning); }
+.enc-icon.bad { background: var(--danger-soft); color: var(--danger); }
+.enc-icon.busy { background: var(--primary-soft); color: var(--primary); }
+.enc-msg { font-size: .88rem; margin: 0; }
+.enc-volumes { display: flex; flex-direction: column; gap: .5rem; }
+.enc-volume { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .6rem .75rem; background: var(--surface-2); }
+.enc-volume-top { display: flex; justify-content: space-between; gap: .5rem; font-size: .88rem; font-weight: 600; }
+.enc-volume-sub { font-size: .8rem; color: var(--muted); margin-top: .15rem; }
+.enc-pin { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  border-top: 1px solid var(--border); padding-top: .8rem; font-size: .88rem; }
+.enc-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.enc-footnote { max-width: 760px; }
+.notice {
+  border-radius: var(--radius-sm); padding: .55rem .75rem; font-size: .84rem; line-height: 1.45;
+  background: var(--warning-soft); color: var(--warning);
+}
+.notice-info { background: var(--info-soft); color: var(--info); }
+.recovery-key {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem;
+  font-family: Consolas, "Cascadia Mono", "SFMono-Regular", Menlo, monospace; font-size: 1.15rem; font-weight: 600;
+  letter-spacing: .04em; text-align: center; margin: .25rem 0;
+}
+.recovery-key span { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: .45rem .2rem; }
+.key-meta { font-size: .82rem; color: var(--muted); }
+.key-meta code { font-family: Consolas, Menlo, monospace; color: var(--text); }
+.modal-body .stack-sm { display: flex; flex-direction: column; gap: .8rem; }
+@media (max-width: 520px) {
+  .recovery-key { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 1.05rem; }
+}

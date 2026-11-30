@@ -28,6 +28,7 @@ namespace Bente24.ManagementConsole.Sections
             Grid.AddColumn("IP-Adresse", d => d.IpAddress, 70);
             Grid.AddColumn("Modell", d => Join(d.Manufacturer, d.Model), 100);
             Grid.AddColumn("Seriennr.", d => d.SerialNumber, 70);
+            Grid.AddColumn("Verschlüsselung", EncryptionUi.Summary, 80, null, EncryptionUi.SummaryColor);
             Grid.AddDateColumn("Zuletzt gesehen", d => d.LastSeenUtc);
             Grid.AddColumn("Agent", d => d.AgentVersion, 45);
 
@@ -36,6 +37,14 @@ namespace Bente24.ManagementConsole.Sections
             AddButton("Software zuweisen…", () => AssignAsync(false), () => HasSelection);
             AddButton("Deinstallieren…", () => AssignAsync(true), () => HasSelection);
             AddButton("Admin auf Zeit…", GrantAdminAsync, () => HasSingleSelection);
+            var enc = AddDropDown("Verschlüsselung", () => HasSelection);
+            AddMenuItem(enc, "Wiederherstellungsschlüssel anzeigen…", ShowKeysAsync, () => HasSingleSelection);
+            AddMenuItem(enc, "Schlüssel rotieren", RotateKeysAsync, () => HasSelection);
+            AddMenuItem(enc, "BitLocker für einen Neustart anhalten…", SuspendAsync, () => HasSelection);
+            enc.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuItem(enc, "Von Richtlinie ausnehmen…", () => SetExemptAsync(true), () => Grid.SelectedItems.Any(d => !d.EncryptionExempt));
+            AddMenuItem(enc, "Ausnahme aufheben…", () => SetExemptAsync(false), () => Grid.SelectedItems.Any(d => d.EncryptionExempt));
+            AddMenuItem(enc, "Verschlüsselungsdetails…", ShowEncryptionDetailsAsync, () => HasSingleSelection);
             var more = AddDropDown("Weitere Aktionen", () => HasSelection);
             AddMenuItem(more, "PowerShell-Skript ausführen…", RunScriptAsync, () => HasSelection);
             AddMenuItem(more, "Inventar aktualisieren", RefreshInventoryAsync, () => HasSelection);
@@ -155,6 +164,43 @@ namespace Bente24.ManagementConsole.Sections
             };
             if (await DeploymentEditDialog.ShowAsync(Owner, deployment, true))
                 await AfterChangeAsync("OS-Deployment für " + device.Hostname + " angelegt");
+        }
+
+        private async Task ShowKeysAsync()
+        {
+            var d = Grid.SelectedItem;
+            if (d == null) return;
+            if (await EncryptionActions.ShowKeysAsync(Owner, d.Id, d.Hostname))
+                await AfterChangeAsync();
+        }
+
+        private async Task RotateKeysAsync()
+        {
+            var devices = Grid.SelectedItems;
+            if (await EncryptionActions.RotateAsync(Owner, devices))
+                await AfterChangeAsync("Schlüsselrotation für " + devices.Count + " Gerät(e) angefordert");
+        }
+
+        private async Task SuspendAsync()
+        {
+            var devices = Grid.SelectedItems;
+            if (await EncryptionActions.SuspendAsync(Owner, devices))
+                await AfterChangeAsync("BitLocker-Pause für " + devices.Count + " Gerät(e) angefordert");
+        }
+
+        private async Task SetExemptAsync(bool exempt)
+        {
+            if (await EncryptionActions.SetExemptAsync(Owner, Grid.SelectedItems, exempt))
+                await AfterChangeAsync(exempt ? "Ausnahme gesetzt" : "Ausnahme aufgehoben");
+        }
+
+        private async Task ShowEncryptionDetailsAsync()
+        {
+            var item = Grid.SelectedItem;
+            if (item == null) return;
+            using (var dlg = new DeviceDetailsForm(item.Id, DeviceDetailsForm.EncryptionTab))
+                Ui.ShowModal(dlg, Owner);
+            await RefreshDataAsync(false);
         }
 
         private async Task DeleteAsync()

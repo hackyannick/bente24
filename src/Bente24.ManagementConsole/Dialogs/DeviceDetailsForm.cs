@@ -10,10 +10,19 @@ using Bente24.Shared.Util;
 
 namespace Bente24.ManagementConsole.Dialogs
 {
-    /// <summary>Gerätedetails: Übersicht, Hardware, installierte Software, lokale Administratoren, Aufträge, Admin auf Zeit.</summary>
+    /// <summary>Gerätedetails: Übersicht, Hardware, installierte Software, lokale Administratoren, Aufträge, Admin auf Zeit, Verschlüsselung.</summary>
     internal class DeviceDetailsForm : Form
     {
+        /// <summary>Titel der Registerkarte „Verschlüsselung“ (zum direkten Öffnen).</summary>
+        public const string EncryptionTab = "Verschlüsselung";
+
         private readonly string _deviceId;
+        private readonly string _initialTab;
+        private Device _device;
+        private readonly FieldTable _encInfo;
+        private readonly ItemGrid<VolumeEncryptionInfo> _volumes;
+        private readonly ItemGrid<RecoveryKeyInfo> _keys;
+        private readonly Label _keysHint;
         private readonly TabControl _tabs;
         private readonly FieldTable _overview;
         private readonly ItemGrid<InstalledSoftware> _software;
@@ -24,9 +33,14 @@ namespace Bente24.ManagementConsole.Dialogs
         private readonly Label _statusLabel;
         private readonly Button _refresh;
 
-        public DeviceDetailsForm(string deviceId)
+        public DeviceDetailsForm(string deviceId) : this(deviceId, null)
+        {
+        }
+
+        public DeviceDetailsForm(string deviceId, string initialTab)
         {
             _deviceId = deviceId;
+            _initialTab = initialTab;
             Theme.ApplyForm(this);
             Text = "Gerätedetails";
             StartPosition = FormStartPosition.CenterParent;
@@ -100,6 +114,64 @@ namespace Bente24.ManagementConsole.Dialogs
             _grants.AddColumn("Agent", g => Texts.Of(g.AgentState), 50, null, g => Texts.ColorOf(g.AgentState));
             AddTab("Admin auf Zeit", Padded(_grants));
 
+            // Verschlüsselung (Bibi Endpoint Protection)
+            _encInfo = new FieldTable { Dock = DockStyle.Top, AutoSize = true, AutoScroll = false, Padding = Dpi.Pad(4, 4, 4, 4) };
+
+            _volumes = new ItemGrid<VolumeEncryptionInfo> { KeySelector = v => (v.VolumeId ?? "") + "|" + v.MountPoint, MultiSelect = false };
+            _volumes.AddColumn("Laufwerk", v => v.MountPoint, 35);
+            _volumes.AddColumn("Typ", v => Texts.Of(v.Kind), 60);
+            _volumes.AddColumn("Status", v => Texts.Of(v.ConversionStatus), 80, null, v =>
+                v.ConversionStatus == VolumeConversionStatus.FullyEncrypted ? Theme.Ok
+                : v.ConversionStatus == VolumeConversionStatus.FullyDecrypted ? Theme.Error : (System.Drawing.Color?)Theme.Info);
+            _volumes.AddColumn("%", v => v.EncryptionPercentage, 25);
+            _volumes.AddColumn("Methode", v => Texts.Method(v.EncryptionMethod), 50);
+            _volumes.AddColumn("Schutz", v => v.ProtectionOn ? "An" : "Aus", 30, null, v => v.ProtectionOn ? Theme.Ok : Theme.Warn);
+            _volumes.AddColumn("Schlüsselschutz", v => Texts.Protectors(v.KeyProtectors), 150);
+            _volumes.AddColumn("Auto-Entsperrung", v => v.Kind == VolumeKind.OperatingSystem ? "" : (v.AutoUnlock ? "Ja" : "Nein"), 45);
+            _volumes.AddColumn("Größe", v => v.SizeBytes > 0 ? Format.Bytes(v.SizeBytes) : "", 40);
+
+            _keys = new ItemGrid<RecoveryKeyInfo> { KeySelector = k => k.Id ?? k.KeyId };
+            _keys.AddColumn("Laufwerk", k => k.MountPoint, 35);
+            _keys.AddColumn("Schlüssel-ID", k => k.KeyId, 150);
+            _keys.AddDateColumn("Gesichert", k => k.CreatedUtc);
+            _keys.AddColumn("Zustand", k => k.IsActive ? "Aktiv" : "Ersetzt am " + Format.Local(k.RetiredUtc), 70, null,
+                k => k.IsActive ? Theme.Ok : Theme.Neutral);
+            _keys.AddColumn("Zuletzt angezeigt", k => k.LastViewedUtc.HasValue
+                ? Format.Local(k.LastViewedUtc) + " von " + k.LastViewedBy : "", 90);
+            _keysHint = new Label { Dock = DockStyle.Top, AutoSize = false, Height = Dpi.S(22), ForeColor = Theme.Muted, Visible = false };
+
+            var encGrids = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+            encGrids.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            encGrids.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            encGrids.RowStyles.Add(new RowStyle(SizeType.Percent, 45F));
+            encGrids.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            encGrids.RowStyles.Add(new RowStyle(SizeType.Percent, 55F));
+            encGrids.Controls.Add(SectionLabel("Laufwerke"), 0, 0);
+            encGrids.Controls.Add(Framed(_volumes), 0, 1);
+            var keysHeader = new Panel { Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Dpi.Pad(0) };
+            keysHeader.Controls.Add(_keysHint);
+            keysHeader.Controls.Add(SectionLabel("Gesicherte Wiederherstellungsschlüssel"));
+            encGrids.Controls.Add(keysHeader, 0, 2);
+            encGrids.Controls.Add(Framed(_keys), 0, 3);
+
+            var encButtons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = Dpi.Pad(0, 6, 0, 0) };
+            var showKeys = new Button { Text = "Schlüssel anzeigen…", AutoSize = true, MinimumSize = Dpi.Size(0, 28) };
+            var rotate = new Button { Text = "Schlüssel rotieren", AutoSize = true, MinimumSize = Dpi.Size(0, 28) };
+            var suspend = new Button { Text = "Für einen Neustart anhalten…", AutoSize = true, MinimumSize = Dpi.Size(0, 28) };
+            showKeys.Click += async (s, e) => await EncryptionActionAsync(() =>
+                EncryptionActions.ShowKeysAsync(this, _deviceId, _device != null ? _device.Hostname : _deviceId));
+            rotate.Click += async (s, e) => await EncryptionActionAsync(() => EncryptionActions.RotateAsync(this, CurrentDeviceList()));
+            suspend.Click += async (s, e) => await EncryptionActionAsync(() => EncryptionActions.SuspendAsync(this, CurrentDeviceList()));
+            encButtons.Controls.Add(showKeys);
+            encButtons.Controls.Add(rotate);
+            encButtons.Controls.Add(suspend);
+
+            var encPanel = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(8) };
+            encPanel.Controls.Add(encGrids);
+            encPanel.Controls.Add(encButtons);
+            encPanel.Controls.Add(_encInfo);
+            AddTab(EncryptionTab, encPanel);
+
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = Dpi.Pad(8), BackColor = Theme.NavBack };
             var close = new Button { Text = "Schließen", DialogResult = DialogResult.Cancel, MinimumSize = Dpi.Size(90, 28), AutoSize = true };
             _refresh = new Button { Text = "Aktualisieren", MinimumSize = Dpi.Size(100, 28), AutoSize = true };
@@ -113,7 +185,54 @@ namespace Bente24.ManagementConsole.Dialogs
             CancelButton = close;
 
             _refresh.Click += async (s, e) => await LoadAsync();
-            Shown += async (s, e) => await LoadAsync();
+            Shown += async (s, e) =>
+            {
+                if (!string.IsNullOrEmpty(_initialTab))
+                {
+                    foreach (TabPage p in _tabs.TabPages)
+                        if (p.Text == _initialTab) { _tabs.SelectedTab = p; break; }
+                }
+                await LoadAsync();
+            };
+        }
+
+        private static Label SectionLabel(string text)
+        {
+            return new Label
+            {
+                Text = text,
+                Dock = DockStyle.Top,
+                AutoSize = false,
+                Height = Theme.BoldFont.Height + Dpi.S(10),
+                Font = Theme.BoldFont,
+                ForeColor = Theme.Accent,
+                Padding = Dpi.Pad(0, 4, 0, 0)
+            };
+        }
+
+        private static Control Framed(Control inner)
+        {
+            var p = new Panel { Dock = DockStyle.Fill, Padding = Dpi.Pad(1), BackColor = Theme.Border, Margin = Dpi.Pad(0, 0, 0, 4) };
+            inner.Dock = DockStyle.Fill;
+            p.Controls.Add(inner);
+            return p;
+        }
+
+        private List<Device> CurrentDeviceList()
+        {
+            return new List<Device> { _device ?? new Device { Id = _deviceId, Hostname = _deviceId } };
+        }
+
+        private async Task EncryptionActionAsync(Func<Task<bool>> action)
+        {
+            try
+            {
+                if (await action()) await LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                Ui.Error(this, ex);
+            }
         }
 
         private void AddTab(string title, Control content)
@@ -170,8 +289,11 @@ namespace Bente24.ManagementConsole.Dialogs
                 await Task.WhenAll(deviceTask, jobsTask, grantsTask);
 
                 var d = deviceTask.Result;
+                _device = d;
                 Text = "Gerätedetails – " + d.Hostname;
                 FillOverview(d);
+                FillEncryption(d);
+                await LoadKeysAsync();
                 var inv = d.Inventory;
                 _software.SetItems(inv != null && inv.Software != null ? inv.Software : new List<InstalledSoftware>());
                 _admins.Items.Clear();
@@ -257,6 +379,74 @@ namespace Bente24.ManagementConsole.Dialogs
                 _overview.AddFull(Theme.HintLabel("Noch kein Inventar vorhanden. Über „Inventar aktualisieren“ kann eines angefordert werden."));
             }
             _overview.ResumeLayout();
+        }
+
+        private async Task LoadKeysAsync()
+        {
+            try
+            {
+                var keys = await ConsoleSession.Api.GetRecoveryKeysAsync(_deviceId, false) ?? new List<RecoveryKeyInfo>();
+                _keys.SetItems(keys.OrderByDescending(k => k.IsActive).ThenByDescending(k => k.CreatedUtc));
+                _keysHint.Visible = keys.Count == 0;
+                _keysHint.Text = "Für dieses Gerät sind noch keine Wiederherstellungsschlüssel auf dem Server gesichert.";
+            }
+            catch (Exception ex)
+            {
+                if (ConsoleSession.HandleUnauthorized(ex)) return;
+                _keys.SetItems(new List<RecoveryKeyInfo>());
+                _keysHint.Visible = true;
+                _keysHint.Text = "Schlüssel konnten nicht geladen werden: " + Ui.ErrorText(ex);
+            }
+        }
+
+        private void FillEncryption(Device d)
+        {
+            _encInfo.SuspendLayout();
+            var old = _encInfo.Controls.Cast<Control>().ToList();
+            _encInfo.Controls.Clear();
+            foreach (var c in old) c.Dispose();
+            _encInfo.RowStyles.Clear();
+            _encInfo.RowCount = 0;
+
+            var s = d.Encryption;
+            if (s == null)
+            {
+                _encInfo.AddFull(Theme.HintLabel(d.EncryptionExempt
+                    ? "Das Gerät ist von der Verschlüsselungsrichtlinie ausgenommen. Der Agent hat noch keinen BitLocker-Zustand gemeldet."
+                    : "Der Agent hat noch keinen BitLocker-Zustand gemeldet (ältere Agent-Version oder Gerät offline)."));
+                _volumes.SetItems(new List<VolumeEncryptionInfo>());
+                _encInfo.ResumeLayout();
+                return;
+            }
+
+            var compliance = EncRow("Compliance:", EncryptionUi.Summary(d));
+            var color = EncryptionUi.SummaryColor(d);
+            if (color.HasValue) compliance.ForeColor = color.Value;
+            compliance.Font = Theme.BoldFont;
+            if (!string.IsNullOrEmpty(s.ComplianceMessage)) EncRow("Hinweis:", s.ComplianceMessage);
+            EncRow("BitLocker verfügbar:", s.BitLockerAvailable ? "Ja" : "Nein" +
+                (string.IsNullOrEmpty(s.UnavailableReason) ? "" : " – " + s.UnavailableReason));
+            EncRow("TPM:", EncryptionUi.Tpm(s));
+            var os = EncryptionUi.OsVolume(d);
+            EncRow("Pre-Boot-PIN:", os == null ? "–" : EncryptionUi.HasPin(os) ? "Aktiv (TPM + PIN)" : "Nicht gesetzt");
+            if (s.PinChangePending) EncRow("PIN-Änderung:", "Ausstehend – wird beim nächsten Kontakt des Agents übernommen");
+            EncRow("Ausnahme:", d.EncryptionExempt ? "Ja – Gerät ist von der Richtlinie ausgenommen" : "Nein");
+            EncRow("Letzte Meldung:", Format.Local(s.ReportedUtc));
+            if (!string.IsNullOrEmpty(s.LastError))
+            {
+                var err = EncRow("Letzter Fehler:", s.LastError);
+                err.ForeColor = Theme.Error;
+            }
+            _volumes.SetItems(s.Volumes ?? new List<VolumeEncryptionInfo>());
+            _encInfo.ResumeLayout();
+        }
+
+        private Label EncRow(string caption, string value)
+        {
+            var l = new Label { Text = string.IsNullOrEmpty(value) ? "–" : value, AutoSize = true, MaximumSize = Dpi.Size(700, 0), Margin = Dpi.Pad(3, 5, 3, 0) };
+            _encInfo.AddField(caption, l);
+            l.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            return l;
         }
 
         private Label Row(string caption, string value)

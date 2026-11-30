@@ -189,6 +189,8 @@ namespace Bente24.Server.Api
                     .Select(g => new AgentAdminGrant { GrantId = g.Id, Account = g.Account, ExpiresUtc = g.ExpiresUtc.Value })
                     .ToList();
 
+                resp.Encryption = BuildEncryptionInstructions(device);
+
                 if (_db.InventoryRequested.Contains(device.Id))
                 {
                     resp.InventoryRequested = true;
