@@ -293,8 +293,21 @@ static int read_key(keyev *k, UINTN timeout_ms)
         EFI_KEY_DATA kd;
         if (EFI_ERROR(uefi_call_wrapper(g_inex->ReadKeyStrokeEx, 2, g_inex, &kd))) return 0;
         k->scan = kd.Key.ScanCode; k->ch = kd.Key.UnicodeChar;
+#ifdef PBA_KEYDEBUG
+        {
+            char b[80] = "KEY scan=xxxx ch=xxxx shift=xxxxxxxx toggle=xx"; static const char hx[] = "0123456789abcdef";
+            for (int i = 0; i < 4; i++) b[9 + i] = hx[(kd.Key.ScanCode >> (12 - 4 * i)) & 15];
+            for (int i = 0; i < 4; i++) b[17 + i] = hx[(kd.Key.UnicodeChar >> (12 - 4 * i)) & 15];
+            for (int i = 0; i < 8; i++) b[28 + i] = hx[(kd.KeyState.KeyShiftState >> (28 - 4 * i)) & 15];
+            for (int i = 0; i < 2; i++) b[44 + i] = hx[(kd.KeyState.KeyToggleState >> (4 - 4 * i)) & 15];
+            slog(b);
+        }
+#endif
+        /* AltGr: rechte Alt-Taste. Manche Firmwares (z.B. PS/2-Treiber in OVMF) melden sie als linke Alt-Taste,
+         * Windows akzeptiert zudem Strg+Alt als AltGr – daher gilt jede Alt-Taste als AltGr (Alt allein hat hier keine
+         * andere Bedeutung). */
         if (kd.KeyState.KeyShiftState & EFI_SHIFT_STATE_VALID)
-            k->altgr = (kd.KeyState.KeyShiftState & EFI_RIGHT_ALT_PRESSED) ? 1 : 0;
+            k->altgr = (kd.KeyState.KeyShiftState & (EFI_RIGHT_ALT_PRESSED | EFI_LEFT_ALT_PRESSED)) ? 1 : 0;
         if (kd.KeyState.KeyToggleState & EFI_TOGGLE_STATE_VALID)
             k->caps = (kd.KeyState.KeyToggleState & EFI_CAPS_LOCK_ACTIVE) ? 1 : 0;
         /* reine Umschalt-/Alt-Tastendrücke (ohne Zeichen) ignorieren */
@@ -512,7 +525,8 @@ static void message_then_boot(ui_state *s, const char *headline, const char *bod
     }
 }
 
-EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
+/* gnu-efi-crt0 ruft efi_main mit System-V-ABI auf (rdi/rsi) – daher kein EFIAPI */
+EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
 {
     static ui_state s;
     EFI_LOADED_IMAGE *li = NULL;

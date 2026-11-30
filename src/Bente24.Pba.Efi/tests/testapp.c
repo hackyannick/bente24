@@ -33,7 +33,8 @@ static void read_pcr8(char *hexout)
     hexout[64] = 0;
 }
 
-EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
+/* gnu-efi-crt0 ruft efi_main mit System-V-ABI auf (rdi/rsi) – daher kein EFIAPI */
+EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
 {
     InitializeLib(image, systab);
     EFI_GUID sg = SERIAL_IO_PROTOCOL;
