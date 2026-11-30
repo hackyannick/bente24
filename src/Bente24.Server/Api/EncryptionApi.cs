@@ -393,10 +393,12 @@ namespace Bente24.Server.Api
                 if (st == null || !st.BitLockerAvailable)
                     throw HttpError.BadRequest("BitLocker ist auf diesem Gerät nicht verfügbar (oder der Agent hat noch keinen Status gemeldet).");
                 var os = OsVolume(st);
+                // Ohne aktive Richtlinie nur, wenn das Systemlaufwerk bereits verschlüsselt ist und einen TPM-Schutz hat
+                // (sonst lehnt der Agent die PIN ab).
                 bool bitLockerActive = os != null && os.ConversionStatus != VolumeConversionStatus.FullyDecrypted &&
-                                       os.ConversionStatus != VolumeConversionStatus.Unknown;
+                                       os.ConversionStatus != VolumeConversionStatus.Unknown && HasTpmProtector(os);
                 if (!policy.Enabled && !bitLockerActive)
-                    throw HttpError.BadRequest("Die Verschlüsselungsrichtlinie ist nicht aktiv – eine PIN kann erst gesetzt werden, wenn BitLocker eingeschaltet ist.");
+                    throw HttpError.BadRequest("Die Verschlüsselungsrichtlinie ist nicht aktiv – eine PIN kann erst gesetzt werden, wenn BitLocker mit TPM eingeschaltet ist.");
                 if (device.EncryptionExempt && !bitLockerActive)
                     throw HttpError.BadRequest("Dieses Gerät ist von der Verschlüsselung ausgenommen.");
                 if (!st.TpmReady)
@@ -627,6 +629,12 @@ namespace Bente24.Server.Api
             return v != null && v.KeyProtectors != null &&
                    v.KeyProtectors.Any(p => string.Equals(p, "TpmPin", StringComparison.OrdinalIgnoreCase) ||
                                             string.Equals(p, "TpmPinStartupKey", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool HasTpmProtector(VolumeEncryptionInfo v)
+        {
+            return v != null && v.KeyProtectors != null &&
+                   v.KeyProtectors.Any(p => p != null && p.StartsWith("Tpm", StringComparison.OrdinalIgnoreCase));
         }
 
         private static bool IsNonCompliant(EncryptionCompliance c)

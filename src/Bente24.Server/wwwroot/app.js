@@ -826,7 +826,8 @@
       else pinState = '<span class="badge">Keine PIN</span>';
 
       var canPin = st && st.bitLockerAvailable && st.tpmReady && (d.policyEnabled || vols.some(function (v) {
-        return v.kind === "OperatingSystem" && v.conversionStatus !== "FullyDecrypted";
+        return v.kind === "OperatingSystem" && v.conversionStatus !== "FullyDecrypted" && v.conversionStatus !== "Unknown" &&
+          (v.keyProtectors || []).some(function (k) { return /^Tpm/i.test(k); });
       }));
       var hasKey = st && vols.some(function (v) { return (v.recoveryProtectorIds || []).length > 0; });
 
@@ -871,8 +872,9 @@
       '<p class="hint" style="margin:0">Mindestens ' + esc(d.minPinLength) + " und höchstens 20 " +
       (digitsOnly ? "Ziffern." : "Zeichen (Buchstaben, Ziffern, einfache Sonderzeichen; keine Umlaute).") +
       " Keine einfachen Folgen wie 123456 oder 111111.</p>" +
-      (digitsOnly ? "" : '<div class="notice">Vor dem Windows-Start gilt das <strong>US-Tastaturlayout</strong>: Y und Z sind vertauscht, ' +
-        "Sonderzeichen liegen an anderen Stellen. Verwenden Sie am besten nur Buchstaben und Ziffern.</div>") +
+      '<div class="notice"><strong>Achtung:</strong> Vor dem Windows-Start gilt das US-Tastaturlayout (Y/Z und Sonderzeichen vertauscht). ' +
+        "Am sichersten nur Ziffern und Buchstaben ohne Y/Z verwenden.</div>" +
+      '<div class="notice" id="pin-layout-warning" hidden></div>' +
       (insecure ? '<div class="notice">Verbindung unverschlüsselt (HTTP) – für PIN-Übertragung HTTPS empfohlen.</div>' : "") +
       '<div class="notice notice-info">Die PIN wird beim nächsten Abgleich des Agents (≈1 Min.) aktiv und beim nächsten Neustart abgefragt.</div>' +
       "</div>";
@@ -883,6 +885,16 @@
           var p1 = $("pin1").value, p2 = $("pin2").value;
           if (!p1) throw new Error("Bitte eine PIN eingeben.");
           if (p1 !== p2) throw new Error("Die PINs stimmen nicht überein.");
+          // Warnen (nicht ablehnen), wenn die PIN Zeichen enthält, die auf dem US-Layout woanders liegen
+          var risky = !digitsOnly && /[^0-9A-Xa-x]/.test(p1);
+          var warn = $("pin-layout-warning");
+          if (risky && warn.dataset.pin !== p1) {
+            warn.dataset.pin = p1;
+            warn.innerHTML = "Ihre PIN enthält Y, Z oder Sonderzeichen. Diese liegen beim Start auf einer anderen Taste " +
+              "(US-Layout) – z.B. tippen Sie für „z“ die Taste „Y“. <strong>Zum Speichern erneut auf „PIN speichern“ klicken.</strong>";
+            warn.hidden = false;
+            return false;
+          }
           return api("POST", "/api/portal/encryption/pin", { deviceId: d.deviceId, pin: p1 }).then(function (r) {
             toast((r && r.message) || "PIN gespeichert.", "success");
             return loadEncryption();
