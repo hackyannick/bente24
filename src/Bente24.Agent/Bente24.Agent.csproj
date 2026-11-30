@@ -10,6 +10,10 @@
     <ProjectReference Include="..\Bente24.Shared\Bente24.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Bibi PBA: vorgebaute UEFI-Anwendung (src/Bente24.Pba.Efi) wird als pba\BibiPBA.efi mit ausgeliefert -->
+    <None Include="..\Bente24.Pba.Efi\dist\BibiPBA.efi" Link="pba\BibiPBA.efi" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\Bente24.Pba.Efi\dist\BibiPBA.efi')" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Management" />
     <Reference Include="System.Security" />

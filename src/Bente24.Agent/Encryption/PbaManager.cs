@@ -63,6 +63,12 @@ namespace Bente24.Agent.Encryption
             get { return _last; }
         }
 
+        /// <summary>Zustand neu von der Platte lesen (z.B. nach "pba remove" über die Kommandozeile, während der Dienst läuft).</summary>
+        public void Reload()
+        {
+            _state = PbaState.Load();
+        }
+
         /// <summary>
         /// Ein Übergang (Installation, neue Benutzerdatei, Entfernen) wartet auf den nächsten Neustart.
         /// Solange darf BitLocker NICHT manuell fortgesetzt werden – sonst würde der TPM-Schutz an die Messwerte
@@ -70,7 +76,7 @@ namespace Bente24.Agent.Encryption
         /// </summary>
         public bool TransitionPending
         {
-            get { return _state.TransitionUtc.HasValue && !BootedSince(_state.TransitionUtc.Value); }
+            get { return _state.TransitionRequired || (_state.TransitionUtc.HasValue && !BootedSince(_state.TransitionUtc.Value)); }
         }
 
         /// <summary>
@@ -110,6 +116,17 @@ namespace Bente24.Agent.Encryption
                     else
                         Disable(os, errors, false);
                 }
+            }
+            catch (Exception ex)
+            {
+                errors.Add(ex.Message);
+                Log.Error("Bibi PBA: " + ex.Message, ex);
+            }
+
+            // Ein angeforderter Übergang wird so lange wiederholt, bis BitLocker erfolgreich für einen Neustart angehalten ist.
+            try
+            {
+                CompleteTransitionIfRequired(os);
             }
             catch (Exception ex)
             {
@@ -237,10 +254,12 @@ namespace Bente24.Agent.Encryption
                 changed = true;
             }
 
-            // 5. Übergang
-            if (changed || (_state.TransitionUtc.HasValue && os != null && NeedsSuspendRefresh(os)))
-                StartTransition(os, "Die Anmeldung vor dem Systemstart (Bibi PBA) wird beim nächsten Neustart aktiviert. " +
-                                    "Melden Sie sich dort mit Ihrem Windows-Benutzernamen und Passwort an.");
+            // 5. Übergang (wird in Process ausgeführt und bei Fehlern wiederholt)
+            if (changed)
+                RequireTransition("Die Anmeldung vor dem Systemstart (Bibi PBA) wird beim nächsten Neustart aktiviert. " +
+                                  "Melden Sie sich dort mit Ihrem Windows-Benutzernamen und Passwort an.");
+            else if (os != null && NeedsSuspendRefresh(os))
+                RequireTransition(null);
         }
 
         /// <summary>Entfernt die PBA vollständig. force = ohne Prüfung der Schlüsselsicherung (nur Notfall-CLI nach Rückfrage).</summary>
@@ -313,7 +332,8 @@ namespace Bente24.Agent.Encryption
             }
 
             if (measuredChange)
-                StartTransition(os, "Die Anmeldung vor dem Systemstart (Bibi PBA) wurde entfernt. Nach dem nächsten Neustart gilt wieder der normale BitLocker-Schutz.");
+                RequireTransition("Die Anmeldung vor dem Systemstart (Bibi PBA) wurde entfernt. Nach dem nächsten Neustart gilt wieder der normale BitLocker-Schutz.");
+            CompleteTransitionIfRequired(os);
         }
 
         /// <summary>Notabschaltung über die Kommandozeile; verhindert erneute Installation, bis der Server die PBA deaktiviert.</summary>
@@ -428,26 +448,37 @@ namespace Bente24.Agent.Encryption
             }
         }
 
+        /// <summary>Merkt einen nötigen Übergang dauerhaft vor (überlebt Fehler und Neustarts des Agents).</summary>
+        private void RequireTransition(string notice)
+        {
+            _state.TransitionRequired = true;
+            if (notice != null) _state.TransitionNotice = notice;
+            Save();
+        }
+
         /// <summary>
         /// Hält BitLocker für genau einen Neustart an. Auch wenn der Schutz bereits aus ist: DisableKeyProtectors(1) setzt den
         /// Neustartzähler, sodass Windows nach dem nächsten Start (über die neue Bootkette) automatisch neu versiegelt.
         /// </summary>
-        private void StartTransition(EncryptableVolume os, string notice)
+        private void CompleteTransitionIfRequired(EncryptableVolume os)
         {
-            if (os == null) return;
+            if (!_state.TransitionRequired || os == null) return;
+
             VolumeConversionStatus cs;
             int pct;
             os.GetConversionStatus(out cs, out pct);
-            if (cs == VolumeConversionStatus.FullyDecrypted) return;
-            if (os.GetKeyProtectors().All(p => !KeyProtectorTypes.IsTpmBased(p.Type))) return;
-
-            os.DisableKeyProtectors(1);
-            _markSuspended();
-            bool newTransition = !TransitionPending;
-            _state.TransitionUtc = DateTime.UtcNow;
+            bool needed = cs != VolumeConversionStatus.FullyDecrypted && os.GetKeyProtectors().Any(p => KeyProtectorTypes.IsTpmBased(p.Type));
+            if (needed)
+            {
+                os.DisableKeyProtectors(1);
+                _markSuspended();
+                _state.TransitionUtc = DateTime.UtcNow;
+                Log.Info("BitLocker für einen Neustart angehalten (Bibi-PBA-Übergang) – der TPM-Schutz wird beim nächsten Start neu versiegelt.");
+                if (!string.IsNullOrEmpty(_state.TransitionNotice)) UserNotifier.Notify(_state.TransitionNotice);
+            }
+            _state.TransitionRequired = false;
+            _state.TransitionNotice = null;
             Save();
-            Log.Info("BitLocker für einen Neustart angehalten (Bibi-PBA-Übergang) – der TPM-Schutz wird beim nächsten Start neu versiegelt.");
-            if (newTransition) UserNotifier.Notify(notice);
         }
 
         /// <summary>Übergang läuft, aber der Schutz ist wieder an (z.B. jemand hat fortgesetzt) → erneut für einen Neustart anhalten.</summary>
@@ -571,7 +602,10 @@ namespace Bente24.Agent.Encryption
         private static bool BootedSince(DateTime utc)
         {
             var boot = FirmwareInfo.LastBootUtc();
-            return boot.HasValue && boot.Value > utc;
+            // Startzeit nicht ermittelbar: Übergang nach 24 h als abgeschlossen betrachten (Windows setzt den Schutz nach dem
+            // Neustart ohnehin selbst fort) – sonst würde BitLocker immer wieder angehalten.
+            if (!boot.HasValue) return DateTime.UtcNow - utc > TimeSpan.FromHours(24);
+            return boot.Value > utc;
         }
 
         private void Save()
@@ -600,6 +634,9 @@ namespace Bente24.Agent.Encryption
         public DateTime? LastVerifyUtc { get; set; }
         /// <summary>Zeitpunkt des letzten Übergangs (BitLocker für einen Neustart angehalten).</summary>
         public DateTime? TransitionUtc { get; set; }
+        /// <summary>Messwerte haben sich geändert, BitLocker wurde aber noch nicht erfolgreich angehalten → in jedem Durchlauf erneut versuchen.</summary>
+        public bool TransitionRequired { get; set; }
+        public string TransitionNotice { get; set; }
         /// <summary>Notabschaltung per "pba remove" – keine Neuinstallation, bis der Server die PBA einmal deaktiviert.</summary>
         public bool LocalOverrideDisabled { get; set; }
         public bool LastConfigEnabled { get; set; }

@@ -41,6 +41,7 @@ namespace Bente24.Agent.Encryption
         private AgentEncryptionInstructions _instructions;
         private string _instructionsKey;
         private EncryptionState _state;
+        private readonly PbaManager _pba;
         private Thread _thread;
         private CancellationToken _ct;
         private string _lastReportHash;
@@ -59,6 +60,11 @@ namespace Bente24.Agent.Encryption
             _deviceId = deviceId;
             _ack = ack ?? (a => { });
             _state = EncryptionState.Load();
+            _pba = new PbaManager(vol => vol != null && EnsureRecoveryEscrowed(vol, true), () =>
+            {
+                _state.SuspendRequestedUtc = DateTime.UtcNow;
+                SaveState();
+            });
         }
 
         public void Start(CancellationToken ct)
@@ -84,7 +90,9 @@ namespace Bente24.Agent.Encryption
                 inst.Exempt,
                 Pin = inst.PinChange != null ? inst.PinChange.RequestId : null,
                 inst.RotateRecoveryKeyRequestId,
-                inst.SuspendRequestId
+                inst.SuspendRequestId,
+                PbaEnabled = inst.Pba != null && inst.Pba.Enabled,
+                PbaVersion = inst.Pba != null ? inst.Pba.ConfigVersion : null
             });
             bool changed;
             lock (_instSync)
@@ -127,6 +135,7 @@ namespace Bente24.Agent.Encryption
         {
             lock (_cycleSync)
             {
+                _pba.Reload();
                 var deviceId = _deviceId();
                 if (!string.IsNullOrEmpty(deviceId) && _state.DeviceId != deviceId)
                 {
@@ -140,6 +149,7 @@ namespace Bente24.Agent.Encryption
                 var inst = Instructions;
                 string error = null;
                 var availability = BitLockerWmi.CheckAvailability();
+                PbaStatus pbaStatus = null;
 
                 if (availability == null && inst != null)
                 {
@@ -156,25 +166,38 @@ namespace Bente24.Agent.Encryption
                     }
 
                     var tpm = BitLockerWmi.GetTpm();
+                    // Bibi PBA ersetzt die BitLocker-PIN (eine einzige Entscheidung für alle PIN-Pfade)
+                    bool pbaMode = _pba.PbaActiveOrPending(inst.Pba, tpm);
                     List<EncryptableVolume> volumes = null;
                     try
                     {
                         volumes = BitLockerWmi.GetVolumes();
                         var os = volumes.FirstOrDefault(v => v.Kind == VolumeKind.OperatingSystem);
 
-                        error = Append(error, Safe("PIN setzen", () => HandlePinChange(inst, policy, enforce, os, tpm)));
+                        error = Append(error, Safe("PIN setzen", () => HandlePinChange(inst, policy, enforce, os, tpm, pbaMode)));
                         error = Append(error, Safe("Schlüssel rotieren", () => HandleRotate(inst, os)));
                         error = Append(error, Safe("Schutz anhalten", () => HandleSuspend(inst, os)));
 
                         if (enforce)
                         {
-                            error = Append(error, Safe("Systemlaufwerk", () => EnforceOsVolume(os, policy, tpm, inst)));
+                            error = Append(error, Safe("Systemlaufwerk", () => EnforceOsVolume(os, policy, tpm, inst, pbaMode)));
                             error = Append(error, Safe("Datenlaufwerke", () => EnforceFixedVolumes(volumes, os, policy)));
                         }
                         else if (os != null)
                         {
                             // Auch ohne Richtlinie: vorhandene Schlüssel sichern (z.B. manuell aktiviertes BitLocker)
                             error = Append(error, Safe("Schlüsselsicherung", () => EnsureEscrowedIfProtected(os)));
+                        }
+
+                        // Bibi PBA (Pilot) – nach der Verschlüsselungslogik, damit ein frisch verschlüsseltes Laufwerk direkt übernommen wird
+                        try
+                        {
+                            pbaStatus = _pba.Process(inst.Pba, os, tpm, null);
+                        }
+                        catch (Exception ex)
+                        {
+                            error = Append(error, "Bibi PBA: " + ex.Message);
+                            Log.Error("Bibi PBA fehlgeschlagen", ex);
                         }
                     }
                     catch (Exception ex)
@@ -202,8 +225,15 @@ namespace Bente24.Agent.Encryption
                         CompleteCommand(inst.SuspendRequestId, EncryptionCommandKind.Suspend, false, availability);
                 }
 
+                if (availability != null && inst != null)
+                {
+                    try { pbaStatus = _pba.Process(inst.Pba, null, BitLockerWmi.GetTpm(), availability); }
+                    catch (Exception ex) { Log.Error("Bibi PBA fehlgeschlagen", ex); }
+                }
+
                 var status = CollectStatus(availability);
                 status.LastError = error;
+                status.Pba = pbaStatus ?? _pba.LastStatus;
                 _busy = status.Volumes.Any(v => v.ConversionStatus == VolumeConversionStatus.EncryptionInProgress ||
                                                 v.ConversionStatus == VolumeConversionStatus.DecryptionInProgress);
                 Report(status);
@@ -231,6 +261,15 @@ namespace Bente24.Agent.Encryption
         }
 
         // ------------------------------------------------------------------ Status
+
+        /// <summary>Kommandozeile: Status inkl. Bibi PBA.</summary>
+        public static DeviceEncryptionStatus CollectStatusWithPba()
+        {
+            var s = CollectStatus();
+            try { s.Pba = PbaManager.DetectForCli(); }
+            catch (Exception ex) { Log.Warn("PBA-Status nicht ermittelbar: " + ex.Message); }
+            return s;
+        }
 
         public static DeviceEncryptionStatus CollectStatus(string availability = "")
         {
@@ -415,7 +454,7 @@ namespace Bente24.Agent.Encryption
 
         // ------------------------------------------------------------------ Systemlaufwerk
 
-        private void EnforceOsVolume(EncryptableVolume os, EncryptionPolicy policy, TpmInfo tpm, AgentEncryptionInstructions inst)
+        private void EnforceOsVolume(EncryptableVolume os, EncryptionPolicy policy, TpmInfo tpm, AgentEncryptionInstructions inst, bool pbaMode)
         {
             if (os == null) throw new BitLockerException("Systemlaufwerk wurde nicht gefunden");
 
@@ -441,7 +480,7 @@ namespace Bente24.Agent.Encryption
 
                 if (!hasTpmBased)
                 {
-                    hasTpmPin = AddTpmProtector(os, PendingPin(inst));
+                    hasTpmPin = AddTpmProtector(os, PendingPin(inst), pbaMode);
                 }
 
                 if (cs == VolumeConversionStatus.FullyDecrypted)
@@ -455,7 +494,7 @@ namespace Bente24.Agent.Encryption
                     os.EnableKeyProtectors();
                     Log.Info("Geräteverschlüsselung von " + os.Name + " aktiviert (Schutzvorrichtungen eingeschaltet).");
                 }
-                RemindPin(policy, hasTpmPin, inst);
+                RemindPin(policy, hasTpmPin, inst, pbaMode);
                 return;
             }
 
@@ -474,7 +513,7 @@ namespace Bente24.Agent.Encryption
             {
                 if (tpm.Present && tpm.Ready)
                 {
-                    hasTpmPin = AddTpmProtector(os, PendingPin(inst));
+                    hasTpmPin = AddTpmProtector(os, PendingPin(inst), pbaMode);
                     hasTpmBased = true;
                 }
                 else
@@ -485,7 +524,10 @@ namespace Bente24.Agent.Encryption
 
             if (protection == 0 && cs == VolumeConversionStatus.FullyEncrypted && hasTpmBased)
             {
-                bool suspendedByUs = _state.SuspendRequestedUtc.HasValue && DateTime.UtcNow - _state.SuspendRequestedUtc.Value < SuspendWindow;
+                // Während eines PBA-Übergangs niemals manuell fortsetzen: sonst würde der TPM-Schutz an die Messwerte
+                // des aktuellen Starts (ohne bzw. mit alter PBA-Konfiguration) gebunden → Wiederherstellung beim nächsten Start.
+                bool suspendedByUs = (_state.SuspendRequestedUtc.HasValue && DateTime.UtcNow - _state.SuspendRequestedUtc.Value < SuspendWindow) ||
+                                     _pba.TransitionPending;
                 if (!suspendedByUs)
                 {
                     os.EnableKeyProtectors();
@@ -493,12 +535,18 @@ namespace Bente24.Agent.Encryption
                 }
             }
 
-            RemindPin(policy, hasTpmPin, inst);
+            RemindPin(policy, hasTpmPin, inst, pbaMode);
         }
 
-        /// <summary>Fügt TPM+PIN (wenn eine PIN aussteht) oder TPM hinzu. Rückgabe: TPM+PIN aktiv.</summary>
-        private bool AddTpmProtector(EncryptableVolume os, AgentPinChange pin)
+        /// <summary>Fügt TPM+PIN (wenn eine PIN aussteht) oder TPM hinzu; bei Bibi PBA: TPM mit PBA-PCR-Profil. Rückgabe: TPM+PIN aktiv.</summary>
+        private bool AddTpmProtector(EncryptableVolume os, AgentPinChange pin, bool pbaMode)
         {
+            if (pbaMode)
+            {
+                var pbaId = os.AddTpm(PbaUsersFile.PcrProfile, "Bibi PBA");
+                Log.Info("TPM-Schutz mit Bibi-PBA-Profil für " + os.Name + " hinzugefügt (" + pbaId + ").");
+                return false;
+            }
             if (pin != null && !string.IsNullOrEmpty(pin.Pin))
             {
                 try
@@ -528,9 +576,9 @@ namespace Bente24.Agent.Encryption
             return pc;
         }
 
-        private void RemindPin(EncryptionPolicy policy, bool hasTpmPin, AgentEncryptionInstructions inst)
+        private void RemindPin(EncryptionPolicy policy, bool hasTpmPin, AgentEncryptionInstructions inst, bool pbaMode)
         {
-            if (!policy.RequirePin || hasTpmPin || PendingPin(inst) != null) return;
+            if (pbaMode || !policy.RequirePin || hasTpmPin || PendingPin(inst) != null) return;
             if (_state.LastPinReminderUtc.HasValue && DateTime.UtcNow - _state.LastPinReminderUtc.Value < PinReminderInterval) return;
             _state.LastPinReminderUtc = DateTime.UtcNow;
             SaveState();
@@ -640,11 +688,16 @@ namespace Bente24.Agent.Encryption
             Log.Info("BitLocker-Befehl " + kind + " (" + requestId + "): " + (success ? "erfolgreich" : "fehlgeschlagen") + " – " + message);
         }
 
-        private void HandlePinChange(AgentEncryptionInstructions inst, EncryptionPolicy policy, bool enforce, EncryptableVolume os, TpmInfo tpm)
+        private void HandlePinChange(AgentEncryptionInstructions inst, EncryptionPolicy policy, bool enforce, EncryptableVolume os, TpmInfo tpm, bool pbaMode)
         {
             var pc = inst.PinChange;
             if (pc == null || string.IsNullOrEmpty(pc.RequestId)) return;
             if (AlreadyProcessed(pc.RequestId, EncryptionCommandKind.SetPin)) return;
+            if (pbaMode)
+            {
+                CompleteCommand(pc.RequestId, EncryptionCommandKind.SetPin, false, "Gerät nutzt Bibi PBA – keine PIN erforderlich");
+                return;
+            }
             if (string.IsNullOrEmpty(pc.Pin))
             {
                 CompleteCommand(pc.RequestId, EncryptionCommandKind.SetPin, false, "Leere PIN");

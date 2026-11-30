@@ -50,7 +50,9 @@ xcopy \\SERVER\Bente24Deploy\agent "%TEMP%\Bente24Agent\" /e /i /y
 | `run` (oder `console`) | Agent im Vordergrund mit Konsolen-Log (zur Fehlersuche; vorher Dienst stoppen). Strg+C beendet |
 | `status` | Zeigt Dienststatus, Server, Geräte-ID, Verbindungstest |
 | `inventory` | Gibt das Inventar als JSON aus (ohne es zu senden) |
-| `bitlocker` | Gibt den BitLocker-/TPM-Status als JSON aus (nur lesend, ändert nichts) |
+| `bitlocker` | Gibt den BitLocker-/TPM-Status (inkl. Bibi PBA) als JSON aus (nur lesend, ändert nichts) |
+| `pba status` | Zustand der Bibi PBA als JSON (nur lesend) |
+| `pba remove [--force]` | Notabschaltung der Bibi PBA (siehe Abschnitt „Bibi PBA“) |
 
 Alle Befehle benötigen Administratorrechte (Manifest `requireAdministrator`).
 
@@ -250,6 +252,85 @@ Log-Einträge stehen wie gewohnt in `agent-JJJJMMTT.log` (Suchbegriffe „BitLoc
   am besten nur Buchstaben a–x und Ziffern verwenden.
 - Die PIN wird vom Portal über den Server zum Agent übertragen – **HTTPS verwenden**, sonst geht sie im Klartext durchs Netz.
 - Pro Laufwerk ist nur eine TPM-basierte Schutzvorrichtung möglich (TPM *oder* TPM+PIN).
+
+## Bibi PBA (Pilot) – grafische Anmeldung vor dem Systemstart
+
+Für einzelne, in der Konsole freigeschaltete Geräte ersetzt die **Bibi PBA** die BitLocker-PIN: Vor dem Windows Boot Manager
+startet `BibiPBA.efi` (grafischer Login, deutsches Tastaturlayout) und prüft Benutzername + Passwort gegen die
+Benutzerdatei `users.dat` (PBKDF2-Hashes, vom Server aus dem AD-Passwort der letzten Portal-Anmeldung erzeugt).
+Erst nach erfolgreicher Anmeldung startet Windows.
+
+### Voraussetzungen
+
+| Voraussetzung | Prüfung durch den Agent |
+|---|---|
+| UEFI (kein Legacy-BIOS) | `GetFirmwareType` |
+| **Secure Boot aus** (die PBA ist nicht von Microsoft signiert) | `HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State\UEFISecureBootEnabled` |
+| BitLocker verfügbar, TPM bereit | wie oben |
+| Systemlaufwerk verschlüsselt (oder in Verschlüsselung) mit TPM-Schutz | WMI `Win32_EncryptableVolume` |
+| `pba\BibiPBA.efi` im Agent-Verzeichnis | wird vom Build mitgeliefert |
+| mindestens ein PBA-Benutzer | Gerätebesitzer muss sich einmal im Portal angemeldet haben |
+
+Solange eine Voraussetzung fehlt, ändert der Agent nichts und meldet den Grund (`Pba.UnsupportedReason`); das Gerät bleibt beim
+normalen BitLocker-Schutz (ggf. mit PIN).
+
+### Was der Agent beim Aktivieren tut
+
+1. **Sicherheitsnetz:** Wiederherstellungskennwort vorhanden und auf dem Server gesichert – sonst keine Änderung.
+2. **EFI-Systempartition** temporär mit `mountvol <Buchstabe>: /S` einhängen, `\EFI\Bibi\BibiPBA.efi` und `\EFI\Bibi\users.dat`
+   schreiben (Prüfsumme wird nach dem Schreiben verifiziert), wieder aushängen. `\EFI\Microsoft` wird nie verändert.
+3. **Firmware-Booteintrag** „Bibi PBA“: `bcdedit /copy {bootmgr} /d "Bibi PBA"`, `bcdedit /set {id} path \EFI\Bibi\BibiPBA.efi`,
+   `bcdedit /set {fwbootmgr} displayorder {id} /addfirst`.
+4. **TPM-Bindung:** Alle TPM-basierten Schutzvorrichtungen (TPM, TPM+PIN …) werden durch einen TPM-Schutz mit dem PCR-Profil
+   **0, 2, 4, 8, 11** ersetzt (PCR 4 = Bootmanager inkl. PBA, PCR 8 = von der PBA gemessene Benutzerdatei).
+5. **Übergang:** Weil sich dadurch die TPM-Messwerte ändern, wird BitLocker **für genau einen Neustart angehalten**
+   (`DisableKeyProtectors(1)`). Beim ersten Start über die PBA entsperrt Windows mit dem Klartextschlüssel und versiegelt den
+   TPM-Schutz danach automatisch neu – ab dann gibt das TPM den Schlüssel nur noch frei, wenn genau diese PBA mit genau dieser
+   Benutzerdatei gestartet wurde. Der Benutzer erhält einen Hinweis (msg.exe).
+
+Ein Übergang wird dauerhaft vorgemerkt und in jedem Durchlauf wiederholt, bis das Anhalten geklappt hat. Solange er offen ist,
+setzt der Agent BitLocker **nicht** manuell fort (sonst würde an die Messwerte ohne PBA versiegelt).
+Bitte nach der Aktivierung **„Neu starten“** wählen (nicht „Herunterfahren“ mit Schnellstart).
+
+Jede neue Benutzerdatei (z.B. Passwortänderung + Portal-Anmeldung, neuer Besitzer) löst ebenfalls einen Übergang aus (PCR 8 ändert sich).
+
+Während die PBA aktiv ist, wird keine BitLocker-PIN verlangt; PIN-Befehle aus dem Portal werden mit
+„Gerät nutzt Bibi PBA – keine PIN erforderlich“ quittiert. Neu verschlüsselte Geräte erhalten direkt den TPM-Schutz mit PBA-Profil.
+
+### Deaktivieren
+
+Wird die PBA in der Konsole für das Gerät abgeschaltet: Sicherheitsnetz → TPM-Schutz zurück auf Windows-Standard →
+Booteintrag entfernen (`bcdedit /delete {id}`) → `\EFI\Bibi` löschen → BitLocker für einen Neustart anhalten.
+Verlangt die Richtlinie eine PIN, fordert das Portal den Benutzer danach wieder dazu auf.
+
+### Kommandozeile
+
+```powershell
+& "C:\Program Files\Bente24\Agent\Bente24.Agent.exe" pba status
+```
+```powershell
+& "C:\Program Files\Bente24\Agent\Bente24.Agent.exe" pba remove
+```
+
+`pba remove` ist die **Notabschaltung** (z.B. Server nicht erreichbar). Ohne `--force` nur, wenn ein Wiederherstellungskennwort
+nachweislich gesichert wurde (`encryption.json`). Der Dienst installiert die PBA danach erst wieder, wenn sie in der Konsole einmal
+deaktiviert und erneut aktiviert wurde. Manuell geht es auch mit `bcdedit /enum firmware` (Eintrag mit Pfad `\EFI\Bibi\BibiPBA.efi`
+suchen) und `bcdedit /delete {id}` – danach unbedingt `manage-bde -protectors -disable C: -RebootCount 1`.
+
+### Wiederherstellung und bekannte Grenzen
+
+- **Startet die PBA nicht** (Datei beschädigt, Secure Boot eingeschaltet, Booteintrag verschwunden), bootet die Firmware direkt den
+  Windows Boot Manager. Die Messwerte passen dann nicht → BitLocker zeigt den **Wiederherstellungsbildschirm**. Den Schlüssel gibt es
+  im Self-Service-Portal (Verschlüsselung → Wiederherstellungsschlüssel) oder beim Helpdesk (Konsole → Schlüssel suchen). Daten gehen
+  dabei nicht verloren.
+- **Windows-Funktionsupdates** setzen gelegentlich die Bootreihenfolge zurück. Der erste Start danach verlangt dann einmalig den
+  Wiederherstellungsschlüssel; der Agent repariert die Reihenfolge beim nächsten Durchlauf (Hinweis im Status).
+- **Secure Boot später eingeschaltet:** Die PBA kann nicht mehr starten (siehe oben); der Agent ändert nichts und meldet
+  „Secure Boot ist aktiv – Bibi PBA kann nicht starten“.
+- **BIOS-/Firmware-Updates** ändern PCR 0/2 – vorher in der Konsole „Für einen Neustart anhalten“ verwenden.
+- Ungeprüft auf echter Hardware (Pilot): Anlegen des Firmware-Eintrags über `bcdedit /copy {bootmgr}`, WMI-Methode
+  `GetKeyProtectorPlatformValidationProfile`, Parameter `DisableCount` von `DisableKeyProtectors`.
+- Zustandsdatei: `%ProgramData%\Bente24\Agent\pba.json` (keine Geheimnisse).
 
 ## Fehlersuche
 

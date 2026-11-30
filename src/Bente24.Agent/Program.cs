@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -6,6 +7,7 @@ using System.Net.Http;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Threading;
+using Bente24.Shared.Models;
 using Bente24.Shared.Util;
 
 namespace Bente24.Agent
@@ -79,8 +81,11 @@ namespace Bente24.Agent
                         return 0;
                     case "bitlocker":
                         RequireAdmin();
-                        Console.WriteLine(Json.Serialize(Encryption.BitLockerManager.CollectStatus(), true));
+                        Console.WriteLine(Json.Serialize(Encryption.BitLockerManager.CollectStatusWithPba(), true));
                         return 0;
+                    case "pba":
+                        RequireAdmin();
+                        return Pba(args);
                     case "help":
                     case "?":
                     case "h":
@@ -100,6 +105,58 @@ namespace Bente24.Agent
             }
         }
 
+        private static int Pba(string[] args)
+        {
+            var sub = args.Length > 1 ? args[1].TrimStart('-', '/').ToLowerInvariant() : "status";
+            if (sub == "status")
+            {
+                Console.WriteLine(Json.Serialize(Encryption.PbaManager.DetectForCli(), true));
+                return 0;
+            }
+            if (sub != "remove")
+            {
+                Console.Error.WriteLine("Verwendung: Bente24.Agent.exe pba status | pba remove [--force]");
+                return 2;
+            }
+
+            bool force = HasFlag(args, "force");
+            var escrowed = Encryption.EncryptionState.Load().EscrowedKeyIds;
+            var mgr = new Encryption.PbaManager(vol =>
+            {
+                // Ohne Server: nur fortfahren, wenn ein Wiederherstellungskennwort bereits nachweislich gesichert wurde
+                var ids = vol.GetKeyProtectorIds(Encryption.KeyProtectorTypes.NumericalPassword);
+                return ids.Any(i => escrowed.Contains(i, StringComparer.OrdinalIgnoreCase));
+            }, null);
+
+            var errors = new List<string>();
+            List<Encryption.EncryptableVolume> volumes = null;
+            try
+            {
+                Encryption.EncryptableVolume os = null;
+                if (Encryption.BitLockerWmi.CheckAvailability() == null)
+                {
+                    volumes = Encryption.BitLockerWmi.GetVolumes();
+                    os = volumes.FirstOrDefault(v => v.Kind == VolumeKind.OperatingSystem);
+                }
+                mgr.RemoveLocally(os, force, errors);
+            }
+            finally
+            {
+                if (volumes != null) foreach (var v in volumes) v.Dispose();
+            }
+
+            if (errors.Count > 0)
+            {
+                foreach (var e in errors) Console.Error.WriteLine("FEHLER: " + e);
+                if (!force) Console.Error.WriteLine("Hinweis: Ist der Wiederherstellungsschlüssel nicht als gesichert bekannt, mit --force erzwingen " +
+                                                    "(vorher den Schlüssel notieren: manage-bde -protectors -get C:).");
+                return 1;
+            }
+            Console.WriteLine("Bibi PBA entfernt. BitLocker ist bis zum nächsten Neustart angehalten.");
+            Console.WriteLine("Die PBA wird erst wieder installiert, nachdem sie in der Konsole für dieses Gerät deaktiviert und erneut aktiviert wurde.");
+            return 0;
+        }
+
         private static void PrintHelp()
         {
             Console.WriteLine(ProductInfo.Name + " – Agent " + ProductInfo.Version);
@@ -113,6 +170,10 @@ namespace Bente24.Agent
             Console.WriteLine("  Bente24.Agent.exe status     Konfiguration, Dienststatus und Serververbindung anzeigen");
             Console.WriteLine("  Bente24.Agent.exe inventory  Inventar als JSON ausgeben");
             Console.WriteLine("  Bente24.Agent.exe bitlocker  BitLocker-/TPM-Status als JSON ausgeben (nur lesend)");
+            Console.WriteLine("  Bente24.Agent.exe pba status Zustand der Bibi PBA als JSON ausgeben (nur lesend)");
+            Console.WriteLine("  Bente24.Agent.exe pba remove [--force]");
+            Console.WriteLine("        Notabschaltung: Bibi PBA entfernen (Booteintrag, Dateien, TPM-Bindung) und BitLocker für einen");
+            Console.WriteLine("        Neustart anhalten. --force überspringt die Prüfung der Schlüsselsicherung.");
             Console.WriteLine();
             Console.WriteLine("Daten: " + AgentPaths.DataDir);
         }
