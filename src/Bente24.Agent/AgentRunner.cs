@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading;
+using Bente24.Agent.Encryption;
 using Bente24.Shared.Api;
 using Bente24.Shared.Contracts;
 using Bente24.Shared.Models;
@@ -31,6 +32,7 @@ namespace Bente24.Agent
         private readonly CompletedJobStore _completed;
         private readonly AdminGrantManager _grants;
         private readonly JobExecutor _executor;
+        private readonly BitLockerManager _bitlocker;
 
         private AgentConfig _config;
         private AgentApiClient _client;
@@ -43,10 +45,11 @@ namespace Bente24.Agent
 
         private class OutboxItem
         {
-            public string Kind; // "job" | "grant"
+            public string Kind; // "job" | "grant" | "encack"
             public string Id;
             public AgentJobStatusRequest Job;
             public AgentGrantStatusRequest Grant;
+            public AgentEncryptionAckRequest EncryptionAck;
             public int Attempts;
         }
 
@@ -57,6 +60,7 @@ namespace Bente24.Agent
             _completed = new CompletedJobStore();
             _grants = new AdminGrantManager(EnqueueGrantReport);
             _executor = new JobExecutor(() => Client);
+            _bitlocker = new BitLockerManager(() => Client, () => _config.DeviceId, EnqueueEncryptionAck);
         }
 
         private AgentApiClient Client
@@ -75,6 +79,7 @@ namespace Bente24.Agent
             _mainThread.Start();
             _workerThread.Start();
             _grantTimer = new Timer(_ => SafeEnforceGrants(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30));
+            _bitlocker.Start(_cts.Token);
         }
 
         public void Stop()
@@ -85,6 +90,7 @@ namespace Bente24.Agent
             if (_grantTimer != null) _grantTimer.Dispose();
             if (_mainThread != null) _mainThread.Join(TimeSpan.FromSeconds(15));
             if (_workerThread != null) _workerThread.Join(TimeSpan.FromSeconds(15));
+            _bitlocker.Stop();
             // letzte Meldungen nach Möglichkeit übertragen
             try { FlushOutbox(); } catch { /* ignorieren */ }
             Log.Info("Agent beendet.");
@@ -206,6 +212,15 @@ namespace Bente24.Agent
             }
 
             if (resp.InventoryRequested) _inventoryRequested = true;
+
+            try
+            {
+                _bitlocker.UpdateInstructions(resp.Encryption);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("BitLocker-Anweisungen konnten nicht übernommen werden", ex);
+            }
 
             foreach (var job in resp.Jobs ?? new List<AgentJob>())
             {
@@ -426,6 +441,12 @@ namespace Bente24.Agent
             _wake.Set();
         }
 
+        private void EnqueueEncryptionAck(AgentEncryptionAckRequest req)
+        {
+            lock (_outboxSync) _outbox.AddLast(new OutboxItem { Kind = "encack", Id = req.RequestId, EncryptionAck = req });
+            _wake.Set();
+        }
+
         private void FlushOutboxSafe()
         {
             try { FlushOutbox(); }
@@ -448,6 +469,8 @@ namespace Bente24.Agent
                         {
                             if (item.Kind == "job")
                                 client.ReportJobStatusAsync(item.Id, item.Job, cts.Token).GetAwaiter().GetResult();
+                            else if (item.Kind == "encack")
+                                client.AckEncryptionCommandAsync(item.EncryptionAck, cts.Token).GetAwaiter().GetResult();
                             else
                                 client.ReportGrantStatusAsync(item.Id, item.Grant, cts.Token).GetAwaiter().GetResult();
                         }

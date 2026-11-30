@@ -77,6 +77,10 @@ namespace Bente24.Agent
                         RequireAdmin();
                         Console.WriteLine(Json.Serialize(SystemInfo.CollectInventory(), true));
                         return 0;
+                    case "bitlocker":
+                        RequireAdmin();
+                        Console.WriteLine(Json.Serialize(Encryption.BitLockerManager.CollectStatus(), true));
+                        return 0;
                     case "help":
                     case "?":
                     case "h":
@@ -108,6 +112,7 @@ namespace Bente24.Agent
             Console.WriteLine("  Bente24.Agent.exe run        Agent im Vordergrund ausführen (Debug, Strg+C beendet)");
             Console.WriteLine("  Bente24.Agent.exe status     Konfiguration, Dienststatus und Serververbindung anzeigen");
             Console.WriteLine("  Bente24.Agent.exe inventory  Inventar als JSON ausgeben");
+            Console.WriteLine("  Bente24.Agent.exe bitlocker  BitLocker-/TPM-Status als JSON ausgeben (nur lesend)");
             Console.WriteLine();
             Console.WriteLine("Daten: " + AgentPaths.DataDir);
         }

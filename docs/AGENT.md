@@ -50,6 +50,7 @@ xcopy \\SERVER\Bente24Deploy\agent "%TEMP%\Bente24Agent\" /e /i /y
 | `run` (oder `console`) | Agent im Vordergrund mit Konsolen-Log (zur Fehlersuche; vorher Dienst stoppen). Strg+C beendet |
 | `status` | Zeigt Dienststatus, Server, Geräte-ID, Verbindungstest |
 | `inventory` | Gibt das Inventar als JSON aus (ohne es zu senden) |
+| `bitlocker` | Gibt den BitLocker-/TPM-Status als JSON aus (nur lesend, ändert nichts) |
 
 Alle Befehle benötigen Administratorrechte (Manifest `requireAdministrator`).
 
@@ -61,6 +62,7 @@ Alle Befehle benötigen Administratorrechte (Manifest `requireAdministrator`).
 | `%ProgramData%\Bente24\Agent\agent.json` | Server-URL, Enrollment-Key, Geräte-ID, Agent-Token (DPAPI-verschlüsselt, *LocalMachine*) |
 | `%ProgramData%\Bente24\Agent\grants.json` | Lokal angewendete „Admin auf Zeit“-Freigaben |
 | `%ProgramData%\Bente24\Agent\completed-jobs.json` | IDs der zuletzt bearbeiteten Aufträge (verhindert Doppelausführung) |
+| `%ProgramData%\Bente24\Agent\encryption.json` | BitLocker: IDs der gesicherten Wiederherstellungsschlüssel, erledigte Befehle (keine Schlüssel, keine PINs) |
 | `%ProgramData%\Bente24\Agent\cache\` | Temporäre Installationsdateien (werden nach jedem Auftrag gelöscht) |
 | `%ProgramData%\Bente24\Agent\logs\agent-JJJJMMTT.log` | Log, 14 Tage Aufbewahrung |
 
@@ -167,6 +169,87 @@ Der Server liefert bei jedem Heartbeat den **Soll-Zustand**: alle aktuell aktive
 - Nach Ablauf bleibt eine bereits laufende, erhöhte Anwendung bis zu ihrem Ende erhöht – neue Erhöhungen sind nicht mehr möglich.
 
 Azure-AD-Konten: Das Konto muss im Format `AzureAD\benutzer@domain.tld` hinterlegt sein. Zur Prüfung der Mitgliedschaft wird die SID aufgelöst; das klappt, sobald sich der Benutzer einmal am Gerät angemeldet hat.
+
+## Festplattenverschlüsselung (BitLocker) – Bibi Endpoint Protection
+
+Ist in der Konsole unter **Einstellungen → Festplattenverschlüsselung** die Richtlinie aktiviert, setzt der Agent
+BitLocker mit **Pre-Boot-Authentifizierung (TPM + PIN)** durch. Er arbeitet in einem eigenen Thread alle 5 Minuten
+(während der Verschlüsselung alle 2 Minuten) und sofort, wenn der Heartbeat neue Anweisungen liefert.
+
+### Grundregeln
+
+- Es wird **nie verschlüsselt, bevor der Server die Sicherung des Wiederherstellungsschlüssels bestätigt** hat.
+- Es wird **nie entschlüsselt** und nie das letzte Wiederherstellungskennwort entfernt.
+- Die **PIN** wird nur im Arbeitsspeicher gehalten, nie protokolliert und nie auf die Festplatte geschrieben.
+- Ist ein Gerät in der Konsole **ausgenommen**, erzwingt der Agent nichts – bereits vorhandene Schlüssel werden aber weiterhin gesichert.
+
+### Ablauf auf dem Systemlaufwerk
+
+1. BitLocker-Richtlinie in die Registry schreiben (siehe unten).
+2. Voraussetzungen prüfen: Windows Pro/Enterprise/Education, TPM vorhanden und bereit.
+3. Wiederherstellungskennwort (48 Ziffern) anlegen und **auf dem Server sichern**.
+4. TPM-Schutz hinzufügen – **TPM+PIN**, falls der Benutzer bereits im Portal eine PIN festgelegt hat, sonst zunächst nur TPM.
+5. Verschlüsselung starten (XTS-AES 256, standardmäßig nur belegter Speicher). Der Benutzer kann normal weiterarbeiten.
+6. Fehlt die geforderte PIN, erinnert der Agent den Benutzer höchstens alle 8 Stunden per Meldung, sie im Portal festzulegen.
+   Sobald sie gesetzt ist, ersetzt der Agent den TPM-Schutz durch TPM+PIN (pro Laufwerk ist nur **eine** TPM-basierte
+   Schutzvorrichtung erlaubt). Schlägt das fehl (z.B. PIN zu kurz), wird der TPM-Schutz wiederhergestellt.
+
+Weitere Fälle:
+- **Geräteverschlüsselung „wartet auf Aktivierung“** (neue Geräte mit vorverschlüsseltem Laufwerk ohne TPM-Schutz):
+  Schlüssel sichern, TPM-Schutz hinzufügen, Schutz einschalten. Die vorhandene Methode (oft XTS-AES 128) bleibt erhalten.
+- **Angehaltener Schutz** wird wieder eingeschaltet – außer der Agent hat ihn selbst in den letzten 24 Stunden auf
+  Anweisung der Konsole angehalten. Für Wartung (BIOS-Update) daher **„BitLocker anhalten“ in der Konsole** verwenden,
+  nicht `manage-bde -protectors -disable` von Hand.
+- **Entschlüsselung läuft** (manuell gestartet): Der Agent greift nicht ein und verschlüsselt nach Abschluss erneut.
+
+### Feste Datenlaufwerke
+
+Wenn aktiviert und das Systemlaufwerk vollständig verschlüsselt und geschützt ist: Wiederherstellungskennwort anlegen und
+sichern, Verschlüsselung starten, **automatische Entsperrung** einschalten. Gesperrte (fremde) Laufwerke werden ignoriert,
+Wechseldatenträger nicht verschlüsselt.
+
+### Befehle aus Konsole und Portal
+
+| Befehl | Wirkung |
+|---|---|
+| PIN setzen (Portal) | Ersetzt TPM bzw. TPM+PIN durch TPM+PIN mit neuer PIN |
+| Wiederherstellungsschlüssel rotieren | Neues Kennwort anlegen → sichern → erst danach alte Kennwörter löschen |
+| BitLocker anhalten | `DisableKeyProtectors(1)`: Schutz bis zum nächsten Neustart aus |
+
+Jeder Befehl wird quittiert (Erfolg/Fehler mit Meldung). Auf Geräten ohne BitLocker werden Befehle sofort mit Fehler quittiert.
+
+### Lokale Richtlinie (HKLM\SOFTWARE\Policies\Microsoft\FVE)
+
+| Wert | Inhalt |
+|---|---|
+| `UseAdvancedStartup=1`, `EnableBDEWithNoTPM=0` | Zusätzliche Authentifizierung beim Start, nur mit TPM |
+| `UseTPM=2`, `UseTPMPIN=2`, `UseTPMKey=2`, `UseTPMKeyPIN=2` | Alle TPM-Varianten **erlaubt** (PIN „erlaubt“ statt „erforderlich“, damit bis zur PIN-Vergabe TPM-only möglich ist; die Pflicht setzt Bente24 über die Compliance durch) |
+| `UseEnhancedPin`, `MinimumPIN` | Erweiterte PIN / Mindestlänge laut Richtlinie |
+| `OSEnablePrebootInputProtectorsOnSlates=1` | PIN-Eingabe auch auf Touch-Geräten erlauben |
+| `EncryptionMethodWithXtsOs/Fdv` | Verschlüsselungsmethode (6 = XTS-AES 128, 7 = XTS-AES 256), `…Rdv=4` (AES-CBC 128) |
+| `OSRecovery…`, `FDVRecovery…` | Wiederherstellungskennwort erlaubt, **keine AD-Sicherung erforderlich** (Sicherung erfolgt in Bente24) |
+
+Nur abweichende Werte werden geschrieben. **Domänen-Gruppenrichtlinien können diese Werte überschreiben** – verlangt eine
+GPO z.B. AD-Sicherung oder verbietet die Start-PIN, schlägt die Durchsetzung mit einer entsprechenden Meldung fehl.
+
+### Manuelle Kontrolle
+
+```powershell
+manage-bde -status
+manage-bde -protectors -get C:
+& "C:\Program Files\Bente24\Agent\Bente24.Agent.exe" bitlocker
+```
+
+Log-Einträge stehen wie gewohnt in `agent-JJJJMMTT.log` (Suchbegriffe „BitLocker“, „Wiederherstellung“, „TPM“).
+
+### Bekannte Grenzen
+
+- **Windows Home** hat kein vollwertiges BitLocker – Status „nicht unterstützt“.
+- **TPM** muss im BIOS/UEFI aktiviert sein; ohne TPM wird nicht verschlüsselt.
+- Die Pre-Boot-PIN wird mit **US-Tastaturlayout** eingegeben (Y/Z und Sonderzeichen liegen anders!) – bei erweiterten PINs
+  am besten nur Buchstaben a–x und Ziffern verwenden.
+- Die PIN wird vom Portal über den Server zum Agent übertragen – **HTTPS verwenden**, sonst geht sie im Klartext durchs Netz.
+- Pro Laufwerk ist nur eine TPM-basierte Schutzvorrichtung möglich (TPM *oder* TPM+PIN).
 
 ## Fehlersuche
 
