@@ -62,12 +62,13 @@ namespace Bente24.ManagementConsole.Sections
             AddSeparator();
             AddButton("Details", () => OnActivateAsync(Grid.SelectedItem), () => HasSingleSelection);
             AddButton("Schlüssel anzeigen…", ShowKeysAsync, () => HasSingleSelection);
-            AddButton("Schlüssel rotieren", RotateAsync, () => HasSelection);
-            AddButton("Anhalten (1 Neustart)…", SuspendAsync, () => HasSelection).ToolTipText = "BitLocker für einen Neustart anhalten (z.B. vor BIOS-Updates)";
-            var exempt = AddDropDown("Ausnahme", () => HasSelection);
-            AddMenuItem(exempt, "Von Richtlinie ausnehmen…", () => SetExemptAsync(true),
+            var actions = AddDropDown("Aktionen", () => HasSelection);
+            AddMenuItem(actions, "Schlüssel rotieren", RotateAsync, () => HasSelection);
+            AddMenuItem(actions, "BitLocker für einen Neustart anhalten…", SuspendAsync, () => HasSelection);
+            actions.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuItem(actions, "Von Richtlinie ausnehmen…", () => SetExemptAsync(true),
                 () => Grid.SelectedItems.Any(d => !d.EncryptionExempt));
-            AddMenuItem(exempt, "Ausnahme aufheben…", () => SetExemptAsync(false),
+            AddMenuItem(actions, "Ausnahme aufheben…", () => SetExemptAsync(false),
                 () => Grid.SelectedItems.Any(d => d.EncryptionExempt));
             AddSeparator();
 
